@@ -95,7 +95,7 @@ Generic notification text is the default. Message bodies, caller details, transc
 No recording release before legal and consent approval. No cloud backup/sync before threat model, cryptographic recovery, data processing and revocation review. No IROKA data category before provider retention and processing disclosures are verified.
 
 
-## 10. Initial-release scope restriction pending owner retention approval
+## 10. Initial-release scope restriction and approved retention boundary
 
 Until the owner approves category-specific retention periods and legal/device evidence, the initial release must not passively archive complete SMS/call bodies, record cellular or VoIP audio, generate/store transcripts, or transmit personal content to remote IROKA. Recording and transcript functionality is disabled and excluded from v1. Remote IROKA and cloud sync/backup remain disabled by default. An explicit owner save/import action may be implemented only for a data category with a defined purpose, deletion path, backup behavior and approved retention rule.
 
