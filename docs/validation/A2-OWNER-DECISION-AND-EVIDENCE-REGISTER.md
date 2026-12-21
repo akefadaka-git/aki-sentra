@@ -32,7 +32,7 @@ Verified official platform references:
 - Full dialer behavior requires the dialer role and the appropriate Telecom / InCallService implementation: https://developer.android.com/reference/android/telecom/InCallService
 - Keystore authentication and biometric-enrollment invalidation have API-specific semantics; a key may become permanently invalidated: https://developer.android.com/reference/android/security/keystore/KeyProtection.Builder
 
-The exact minSdk, targetSdk, manifest declarations and permission request APIs remain a release-specific decision. Do not copy API names or behavior from this summary without checking the selected compile/target SDK documentation.
+The minSdk support floor is owner-approved at API 31. Exact targetSdk, manifest declarations and permission request APIs remain release-specific decisions; verify API behavior against the selected compile/target SDK documentation.
 
 ### DEC-CL-04 — IROKA integration is not a deployed HTTP API
 
@@ -104,7 +104,7 @@ Documentation completion alone is not A2 acceptance. No Android source implement
 
 The owner answered **Yes** to the explicit request to approve the proposed AKI SENTRA v1 defaults and deferrals. This records approval of OD-02 through OD-09 and OD-12 as shown in Section 2. OD-01 and OD-10 remain previously established product directions. The owner separately approved the exact v1 retention schedule on 2026-12-21: active emergency events until resolved or dismissed; resolved emergency records for 90 days after resolution; diagnostic logs for 30 days; security audit events for 180 days. The privacy policy records the normative schedule.
 
-The owner separately approved `minSdk 31 (Android 12)` on 2026-12-21. This does not approve a cryptographic implementation, constitute legal review, prove app behavior, or close the remaining A2 evidence gates. The owner also approved keeping Android implementation gated until A2 closure. The owner-reported device details are: SM-A165F, Android 17, One UI 9.0, security patch 2026-11-05, build `CP2A.260605.016.A165FXXSCEZL2`; API property and full fingerprint still require no-code verification.
+The owner separately approved `minSdk 31 (Android 12)` on 2026-12-21. This does not approve a cryptographic implementation, constitute legal review, prove app behavior, or close the remaining A2 evidence gates. The owner also approved keeping Android implementation gated until A2 closure. ADB no-code verification on 2026-12-21 confirmed Android 17 / API 37, security patch 2026-11-05, and full fingerprint `samsung/a16nsxx/a16:17/CP2A.260605.016/A165FXXSCEZL2:user/release-keys` for the owner-reported SM-A165F handset.
 
 ## 6. Remaining owner/evidence gates
 
