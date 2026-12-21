@@ -1,8 +1,8 @@
 # A2 — Data Lifecycle, Retention and Recording Policy
 
 - Document: AKIS-A2-DATA-001
-- Version: 0.1 — privacy baseline
-- Status: Proposed; jurisdiction-specific legal review required
+- Version: 0.2 — owner-approved retention schedule
+- Status: Retention periods approved for v1 on 2026-12-21; jurisdiction-specific legal review remains required
 
 ## 1. Data classification
 
@@ -26,25 +26,26 @@
 - Do not infer or collect location unless a separately approved feature requires it.
 - No analytics by default that contain content, identifiers or secrets.
 
-## 3. Retention defaults
+## 3. Retention schedule — owner approved 2026-12-21
 
-Before A1/A2 freeze, owner-facing defaults must be selected for:
-- call and message metadata;
-- emergency event history;
-- audit events;
-- transcripts and generated summaries;
-- recordings;
-- deleted-item recovery window;
-- remote IROKA metadata.
+The owner explicitly approved the following v1 retention periods on 2026-12-21:
 
-Until those choices are approved:
-- do not implement automatic indefinite retention;
-- do not create remote content archives;
-- do not record cellular calls;
-- do not store raw audio or transcripts by default;
-- keep operational logs content-free and bounded.
+| Data category | Approved retention | Required handling |
+|---|---|---|
+| Active emergency events | Until resolved or dismissed | Persist locally; do not purge while active. Record terminal transition and timestamp. |
+| Resolved emergency records | 90 days after resolution | Purge after the 90-day period; preserve only the minimum audit evidence required by the security-audit rule. |
+| Diagnostic logs | 30 days | Content-free; exclude message bodies, call content, credentials, tokens and secrets. |
+| Security audit events | 180 days | Restrict access; record security-relevant actions without communication content. |
 
-Every stored category needs a documented purpose, default retention, user deletion route and backup behavior.
+Implementation requirements:
+- Retention timers use persisted timestamps and deterministic local processing; they must survive process restart and device reboot.
+- Deletion jobs must be idempotent, auditable and safe when the device is offline. Do not claim deletion of exported or independently backed-up copies.
+- An emergency event that remains active is not subject to the resolved-record 90-day purge.
+- The 180-day security-audit schedule applies to security audit events, not to diagnostic logs or communication content.
+- No indefinite collection or unbounded retention is permitted.
+- These periods are owner-approved product policy, not legal advice or proof of jurisdictional compliance.
+
+The following categories remain excluded or disabled in v1 and therefore have no retention schedule: recordings, transcripts, passive full-content call/SMS archives, cloud sync/backup and remote IROKA task/content retention. Any future activation requires a separate owner decision, purpose, retention rule, deletion route, backup behavior and applicable legal/security review.
 
 ## 4. Recording gate
 
@@ -100,4 +101,4 @@ Until the owner approves category-specific retention periods and legal/device ev
 
 Do not introduce indefinite background collection as a substitute for a retention decision. This restriction does not prevent local reminders or minimal content-free operational metadata required to operate enabled features; such metadata must still have a documented purpose and bounded retention before release.
 
-The owner decision register records the proposed initial-release scope and unresolved category retention decisions.
+The owner decision register records the approved initial-release scope and category-specific retention schedule.
