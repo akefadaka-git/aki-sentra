@@ -30,11 +30,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout exact event commit
+      - name: Checkout exact event commit and complete reachable history
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Scan complete reachable Git history for secrets
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.24.2 \
+            git --redact --report-format json \
+            --report-path /repo/gitleaks-history-report.json \
+            --log-opts="--all" /repo
       - name: Validate policy, DEV matrix and relative links
         env:
           GITHUB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -44,6 +53,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: a2-documentation-validation-${{ github.event.pull_request.head.sha || github.sha }}
-          path: a2-documentation-validation.txt
+          path: |
+            a2-documentation-validation.txt
+            gitleaks-history-report.json
           if-no-files-found: warn
           retention-days: 30
