@@ -69,3 +69,16 @@ Do not request default dialer and default SMS roles as a bundled condition for u
 ## 6. Acceptance gate
 
 A permission-dependent feature is not supported until its manifest, API-level behavior, user-facing rationale, denial path, revocation path and target-device behavior have been verified.
+
+
+## 7. Normative API-level and delivery clarifications
+
+- Android 13 / API 33 introduced runtime `POST_NOTIFICATIONS` for non-exempt notifications. Permission denial blocks ordinary app notifications; do not treat a foreground service as a way to bypass the notification model.
+- Android 14 / API 34 applies restricted eligibility to full-screen intents for apps targeting API 34 or higher. Calling/alarm use cases and user/system eligibility must be verified; check `NotificationManager.canUseFullScreenIntent()`. Do not design family SOS as a presumed full-screen-intent entitlement.
+- DND policy access is a separate user-granted special access. It does not establish universal notification delivery or guarantee that an alert will interrupt every mode/OEM implementation.
+- Call screening is provided through the user-selected `CallScreeningService`; it is not a general call interception capability. The default dialer role and call-screening role are distinct choices.
+- For apps targeting Android 13 / API 33 and above, default dialer qualification includes the required `InCallService` implementation. Revalidate against the selected SDK and official role documentation.
+
+The family emergency invariant is local event processing independent of DND. Alert delivery remains best-effort within explicitly granted platform capabilities and must be reported as attempted/blocked/accepted/acknowledged, never guaranteed.
+
+Official references are recorded in [A2 Owner Decision and Evidence Register](../validation/A2-OWNER-DECISION-AND-EVIDENCE-REGISTER.md).
