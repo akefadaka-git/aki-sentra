@@ -113,3 +113,14 @@ The app cannot guarantee timely notification if the device is off, app is force-
 - Notification failure remains visible and is not described as delivery.
 - Owner cancellation and takeover stop pending retries.
 - Unknown sender and spoofed-number caveats are visible.
+
+
+## 10. Normative clarification — local safety versus notification delivery
+
+This section supersedes any wording above that could be read as guaranteeing notification delivery or DND bypass.
+
+The non-suppressible guarantee applies to local signal evaluation, event persistence, state transition and eligibility evaluation. It does not guarantee that Android will display or sound an alert under DND, disabled notification permission/channel, device-off, force-stop, OS/OEM restriction or unavailable background execution.
+
+Track these separately: (1) event persisted, (2) notification submission attempted, (3) platform submission accepted/rejected where observable, (4) owner acknowledgement. Never infer a later state from an earlier one. Record blocked/failed delivery as a delivery outcome without deleting, resolving or silently expiring the event.
+
+E3 remains UNVERIFIED/CANDIDATE unless a deterministic owner-configured rule promotes it. It is visible in the event inbox on next app availability. It cannot trigger external calls/messages by default. Owner acknowledgement, dismissal, resolution and expiry are distinct audited actions. Permission loss blocks only the dependent external action; it does not resolve the event. Restart/reboot must preserve the original deadline and idempotency key.
