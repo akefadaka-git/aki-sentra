@@ -2,24 +2,24 @@
 
 - Document: AKIS-A2-ANDROID-004
 - Version: 0.3
-- Status: Owner-reported device details recorded; no-code API/fingerprint verification pending; app-behavior tests reserved for post-A2 release acceptance
+- Status: Owner-approved minSdk 31 and no-code handset API/fingerprint verification recorded; app-behavior tests reserved for post-A2 release acceptance
 - Reference device: Samsung Galaxy A16 4G (SM-A165F), owner-reported Android 17, One UI 9.0
 - Security patch: 2026-11-05 (owner-reported)
-- Build number: `CP2A.260605.016.A165FXXSCEZL2` (owner-reported)
-- Device API: Android 17 / API 37 is the expected mapping; verify `ro.build.version.sdk` and capture the full build fingerprint on the handset before test execution
+- Build number: `CP2A.260605.016.A165FXXSCEZL2`
+- Verified device API: Android 17 / API 37; captured directly through ADB on 2026-12-21
 
 ## 1. SDK policy
 
 | Setting | Proposed value | Disposition |
 |---|---:|---|
-| `minSdk` | 26 (Android 8.0) | Provisional candidate only; confirm supported-user demand, dependency floors, security support and required platform APIs before freeze |
+| `minSdk` | **31 (Android 12)** | **Owner-approved 2026-12-21**; implementation must verify dependency/toolchain compatibility and gate features by platform capability/security state |
 | `compileSdk` | 37 (Android 17) | Compile against API 37 to access and validate Android 17 APIs; requires compatible Android Gradle Plugin, Gradle, JDK and SDK tooling |
 | Initial `targetSdk` | 36 (Android 16) | Initial release baseline; meets the Google Play new-app/update minimum published for submissions from 2026-08-31 |
 | Future `targetSdk` | 37 (Android 17) | Gated upgrade after Android 17 target-behavior review, regression suite and physical-device acceptance |
 
 ### Policy rationale and constraints
 
-1. `minSdk 26` is a proposed support-floor trade-off, not an Android platform requirement or an owner-approved promise of device coverage. Keep it provisional until the supported-device policy, library/ABI compatibility, security support and market needs are reviewed.
+1. `minSdk 31` is the owner-approved support floor (Android 12). Android 11 and older are outside the supported range. Before implementation, verify Gradle/AGP/JDK and dependency compatibility; do not treat every supported device as equally secure, and gate security-sensitive features by platform capability and patch state.
 2. `compileSdk 37` permits compiling against Android 17 APIs. Compile SDK does not by itself opt the app into Android 17 target-runtime behavior.
 3. `targetSdk 36` is the initial Google Play submission baseline as of 2026-12-21: new apps and app updates must target API 36 or higher from 2026-08-31. Recheck the Play policy immediately before submission; do not assume this requirement will remain unchanged.
 4. `targetSdk 37` opts into Android 17 target-specific behavior. Do not promote it until the Android 17 behavior-change review, automated checks and physical acceptance suite pass.
@@ -33,23 +33,23 @@ Official references:
 
 ## 2. Reference-device record
 
-The owner reported and confirmed:
+The owner reported and then verified the following device identity and build properties (ADB capture on 2026-12-21):
 - Manufacturer/model: Samsung Galaxy A16 4G
 - Model identifier: `SM-A165F`
-- Installed Android version: Android 17
+- Installed Android version: Android 17 (`ro.build.version.release=17`)
 - One UI version: 9.0
 - Android security patch level: 5 November 2026
 - Build number: `CP2A.260605.016.A165FXXSCEZL2`
 - Test role: primary physical-device acceptance target
 
-Before execution, capture without personal content:
+Captured ADB values: `ro.build.version.sdk=37`; `ro.build.version.release=17`; `ro.build.version.security_patch=2026-11-05`; `ro.build.fingerprint=samsung/a16nsxx/a16:17/CP2A.260605.016/A165FXXSCEZL2:user/release-keys`. The device serial is intentionally not stored in this public repository.\n\nAdditional optional identity checks before physical app testing:
 - `ro.product.model` and `ro.product.device`;
 - `ro.build.version.release`, `ro.build.version.sdk` and `ro.build.version.security_patch`;
 - Full `ro.build.fingerprint` and `ro.build.display.id`;
 - Reconfirm One UI version and compare the captured security patch/build values with the owner-reported record;
 - app version, exact tested Git SHA and test date.
 
-The device metadata above is owner-reported and is not a test result. Before A2 closure, perform only no-code identity qualification: capture `ro.build.version.sdk` and the full `ro.build.fingerprint` (for example through Android Debug Bridge) and compare them with the owner-reported record. Do not install or run an AKI SENTRA app before A2 is explicitly accepted.
+The captured API level and full fingerprint complete the no-code handset identity qualification for A2. These values do not constitute app-behavior test results. Do not install or run an AKI SENTRA app before A2 is explicitly accepted.
 
 ## 3. Post-A2 physical app acceptance matrix
 
@@ -95,6 +95,6 @@ Never attach real messages, contacts, phone numbers, recordings, credentials, to
 
 ## 6. A2 status and exit dependency
 
-This document records a proposed SDK policy and owner-reported device details. DEV-01 through DEV-14 are all NOT RUN and are post-A2 app release gates. A2 pre-implementation closure requires: owner confirmation of the minSdk support floor; compatible SDK/toolchain/dependency review; no-code capture of actual `ro.build.version.sdk` and full build fingerprint; and successful exact-SHA push and pull_request documentation CI plus full reachable-history secret scan. Production vault cryptography, retention deletion tests, recording/legal review and runtime role/permission tests are deferred feature/release gates while those capabilities are excluded or not yet implemented. A green documentation workflow alone does not close A2.
+This document records a proposed SDK policy and owner-reported device details. DEV-01 through DEV-14 are all NOT RUN and are post-A2 app release gates. A2 pre-implementation closure requires: owner-approved `minSdk 31`; compatible SDK/toolchain/dependency review; the now-completed no-code capture of actual `ro.build.version.sdk=37` and full build fingerprint; and successful exact-SHA push and pull_request documentation CI plus full reachable-history secret scan. Production vault cryptography, retention deletion tests, recording/legal review and runtime role/permission tests are deferred feature/release gates while those capabilities are excluded or not yet implemented. A green documentation workflow alone does not close A2.
 
 No Android implementation, merge, release or deployment is authorized until all A2 pre-implementation exit gates are satisfied and the owner explicitly accepts A2 closure. DEV-01–DEV-14 remain mandatory after implementation and before release.
