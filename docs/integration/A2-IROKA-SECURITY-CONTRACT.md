@@ -106,3 +106,10 @@ Offline, timeout, authentication failure, provider error, schema mismatch, repla
 ## 10. Verification required before integration
 
 Obtain the actual IROKA API specification, base URL, authentication and token lifecycle, supported schema, rate limits, data retention, processing region, operator access, availability expectations and test environment. Verify these against the runtime owner and repository. Until then, integration remains an interface and test contract only.
+
+
+## 11. Current integration disposition
+
+The owner-controlled `akefadaka-git/iroka` repository was inspected at commit `911e4e0dd75d0f51d5f4200666064217c54f1793`. Its current default branch provides a Rust governed authorization kernel and logical API/data/event contracts, but no verified mobile HTTP gateway, OpenAPI document, deployed base URL or client authentication/token lifecycle was identified. The kernel's service module explicitly decides authorization and does not execute protected operations.
+
+Therefore the interface in this document remains an application-side abstraction and future contract target only. Remote IROKA is disabled and excluded from the initial Android release. Do not invent a URL, wire format, authentication flow, retention claim or availability guarantee. Reopen this gate only after a deployable gateway contract, security/auth design, data-processing/retention disclosures and executable contract-test environment are supplied and reviewed.
