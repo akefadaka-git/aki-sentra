@@ -14,7 +14,7 @@
 | Permission/role staging and revocation | [Permission and Role Matrix](../architecture/A2-PERMISSION-AND-ROLE-MATRIX.md) | Manifest/API review; role onboarding and revocation tests on target API levels |
 | IROKA transport, scope, replay and action authorization | [IROKA Security Contract](../integration/A2-IROKA-SECURITY-CONTRACT.md) | Explicit v1 deferral accepted; later gateway/auth/retention contract tests before remote integration |
 | Retention, export, backup, recording consent | [Data Lifecycle and Recording Policy](../privacy/A2-DATA-LIFECYCLE-AND-RECORDING-POLICY.md) | Owner retention schedule approved; deletion-boundary tests after implementation. Legal/consent review before any excluded recording/transcript capability |
-| SDK policy and physical-device acceptance | [Android SDK and Device Acceptance Plan](A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md) | **A2:** owner confirms minSdk; capture actual API property and full fingerprint. **Post-A2:** execute DEV-01–DEV-14 on the implemented app |
+| SDK policy and physical-device acceptance | [Android SDK and Device Acceptance Plan](A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md) | **A2:** owner-approved minSdk 31 recorded; actual handset API 37 and full fingerprint captured by ADB. Complete SDK/toolchain/dependency compatibility review and final exact-SHA CI. **Post-A2:** execute DEV-01–DEV-14 on the implemented app |
 
 ## 2. Required evidence categories
 
@@ -24,7 +24,7 @@ A2 cannot be marked complete based only on documentation. Collect:
 - deterministic family-policy test results;
 - key lifecycle and database migration test results before vault activation (vault excluded from v1);
 - permission and role behavior on supported API levels;
-- no-code target handset API/build identity evidence for A2; app-behavior device evidence after implementation;
+- no-code target handset API/build identity evidence for A2 (captured); app-behavior device evidence after implementation;
 - IROKA API specification and contract-test results, or an explicit decision to defer remote integration;
 - privacy, recording, retention and recovery decisions.
 
@@ -46,7 +46,7 @@ A2 cannot be marked complete based only on documentation. Collect:
 | Documentation remediation | Prepared on this branch |
 | Android build | Not run |
 | Unit/instrumentation tests | Not run |
-| No-code device qualification | Owner reports SM-A165F / Android 17 / One UI 9.0 / patch 2026-11-05 / build `CP2A.260605.016.A165FXXSCEZL2`; actual API property and full fingerprint pending |
+| No-code device qualification | **PASS:** ADB verified Android 17 / API 37, patch `2026-11-05`, build `CP2A.260605.016.A165FXXSCEZL2`, fingerprint `samsung/a16nsxx/a16:17/CP2A.260605.016/A165FXXSCEZL2:user/release-keys` |
 | Physical app validation (DEV-01–DEV-14) | NOT RUN; correctly reserved for post-A2 implementation/release acceptance |
 | IROKA endpoint/auth verification | Not available |
 | Legal review | Not performed; recording/transcripts and jurisdiction-sensitive features remain excluded pending review |
@@ -64,7 +64,7 @@ See [A2 Owner Decision and Evidence Register](A2-OWNER-DECISION-AND-EVIDENCE-REG
 
 The IROKA repository was inspected at `911e4e0dd75d0f51d5f4200666064217c54f1793`. No deployable mobile HTTP API, OpenAPI contract, base URL or client authentication flow was identified. Remote IROKA is therefore proposed for explicit deferral; do not invent or integrate an endpoint.
 
-**A2 status remains OPEN.** Remaining pre-implementation gates are final owner confirmation of minSdk, no-code capture of the handset API property and full build fingerprint, and successful push plus PR-event CI on the final documentation SHA. Vault cryptography, recording/legal review, remote IROKA, retention deletion tests and DEV-01–DEV-14 are deferred feature or post-implementation release gates because their corresponding capabilities or app code are excluded/not yet implemented. Android implementation must not start until the owner explicitly accepts A2 closure.
+**A2 status remains OPEN.** Remaining pre-implementation gates are SDK/toolchain/dependency compatibility review and successful push plus PR-event CI on the final documentation SHA. The owner-approved minimum is `minSdk 31` (Android 12), and no-code handset API/fingerprint capture is complete. Vault cryptography, recording/legal review, remote IROKA, retention deletion tests and DEV-01–DEV-14 are deferred feature or post-implementation release gates because their corresponding capabilities or app code are excluded/not yet implemented. Android implementation must not start until the owner explicitly accepts A2 closure.
 
 
 ## 7. Sequencing boundary — owner instruction
