@@ -23,7 +23,7 @@
 2. `compileSdk 37` permits compiling against Android 17 APIs. Compile SDK does not by itself opt the app into Android 17 target-runtime behavior.
 3. `targetSdk 36` is the initial Google Play submission baseline as of 2026-12-21: new apps and app updates must target API 36 or higher from 2026-08-31. Recheck the Play policy immediately before submission; do not assume this requirement will remain unchanged.
 4. `targetSdk 37` opts into Android 17 target-specific behavior. Do not promote it until the Android 17 behavior-change review, automated checks and physical acceptance suite pass.
-5. The owner-confirmed handset OS is Android 17. Confirm the actual API level, One UI/build fingerprint and security patch date from the handset before recording test results. Do not infer those values solely from the marketing OS label.
+5. The owner-confirmed handset OS is Android 17. The API level, One UI/build fingerprint and security patch date have been captured for this reference device; re-capture them before later physical tests if firmware changes. Do not infer platform properties solely from the marketing OS label.
 6. No Gradle configuration or Android source change is authorized by this document. SDK versions are policy decisions for the later implementation phase.
 
 Official references:
