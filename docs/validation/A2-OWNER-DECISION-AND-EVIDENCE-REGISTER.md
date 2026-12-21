@@ -1,9 +1,9 @@
 # AKI SENTRA A2 — Owner Decision and Evidence Register
 
 - Document: AKIS-A2-DEC-003
-- Version: 0.1
+- Version: 0.2
 - Applies to: PR #1 A1/A2 baseline and PR #2 focused remediation
-- Status: Technical review recorded; owner dispositions pending where marked
+- Status: Owner-approved v1 scope defaults recorded on 2026-12-21; technical/evidence gates remain open
 - Review basis: AKI SENTRA PR #2 head `adc4a7a8fd85b615a8c41c6c735fdcdaca2da95d`; IROKA repository main `911e4e0dd75d0f51d5f4200666064217c54f1793`
 
 ## 1. Binding clarifications from review
@@ -48,22 +48,22 @@ References: https://github.com/akefadaka-git/iroka/tree/911e4e0dd75d0f51d5f42006
 
 ## 2. Conservative release-scope defaults proposed for owner approval
 
-These defaults are recommended to preserve the approved local-first architecture and avoid unsupported platform, legal or service assumptions. They are NOT recorded as owner-approved until the owner explicitly accepts them.
+The owner explicitly approved the proposed v1 defaults and deferrals on 2026-12-21. The approvals below apply to v1 scope only; they do not constitute legal clearance, cryptographic approval, API/device evidence or A2 closure.
 
 | ID | Decision | Proposed initial-release default | Status |
 |---|---|---|---|
 | OD-01 | Core architecture | Local-first hybrid; essential local functions never require cloud/IROKA | Previously approved direction |
-| OD-02 | Remote IROKA | Disabled; provider interface only; remote integration deferred | Owner confirmation requested |
-| OD-03 | Cloud account, sync and backup | No account, sync or cloud backup in initial release; sensitive data excluded from Android backup | Owner confirmation requested |
-| OD-04 | Recording and transcripts | Disabled and excluded from initial release until jurisdiction/device/consent gates pass | Owner confirmation requested |
-| OD-05 | Default dialer, SMS and call-screening roles | Optional, separate, feature-triggered opt-in; no bundled or first-launch role request | Owner confirmation requested |
-| OD-06 | Communication archive | No passive full-content archive in initial release; save/import only through an explicit owner action and approved platform access | Owner confirmation requested |
-| OD-07 | Retention | No indefinite collection. Keep only data needed for enabled features; no automatic purge policy until category-specific periods and recovery behavior are approved. Archive features stay deferred meanwhile | Owner decision required |
-| OD-08 | Vault cryptography | Do not select SQLCipher or another database encryption package until compatibility, maintenance, license, ABI and migration review is documented; no vault data release before approval | Owner confirmation requested |
-| OD-09 | Emergency escalation | Local event/alert only by default. External calls/messages require explicit per-destination configuration, current role/permission and the configured approval rule. No emergency-services automation | Owner confirmation requested |
+| OD-02 | Remote IROKA | Disabled; provider interface only; remote integration deferred | **Owner approved — 2026-12-21** |
+| OD-03 | Cloud account, sync and backup | No account, sync or cloud backup in initial release; sensitive data excluded from Android backup | **Owner approved — 2026-12-21** |
+| OD-04 | Recording and transcripts | Disabled and excluded from initial release until jurisdiction/device/consent gates pass | **Owner approved — 2026-12-21** |
+| OD-05 | Default dialer, SMS and call-screening roles | Optional, separate, feature-triggered opt-in; no bundled or first-launch role request | **Owner approved — 2026-12-21** |
+| OD-06 | Communication archive | No passive full-content archive in initial release; save/import only through an explicit owner action and approved platform access | **Owner approved — 2026-12-21** |
+| OD-07 | Retention | No indefinite collection. Keep only data needed for enabled features; no automatic purge policy until category-specific periods and recovery behavior are approved. Archive features stay deferred meanwhile | **Owner approved — 2026-12-21**; category periods remain open |
+| OD-08 | Vault cryptography | Do not select SQLCipher or another database encryption package until compatibility, maintenance, license, ABI and migration review is documented; no vault data release before approval | **Owner approved — 2026-12-21**; vault remains deferred |
+| OD-09 | Emergency escalation | Local event/alert only by default. External calls/messages require explicit per-destination configuration, current role/permission and the configured approval rule. No emergency-services automation | **Owner approved — 2026-12-21** |
 | OD-10 | Amharic/English | Amharic-first with English support; safety-critical Amharic phrases and prompts require competent human review | Previously established product direction; phrase corpus review pending |
 | OD-11 | Android support floor and target | Select minSdk/targetSdk only after confirming supported handset/API range and reviewing current Android requirements | Owner decision required |
-| OD-12 | Speech engines | Voice capture/response is deferred until local/remote engine, licensing, language quality, privacy and device capability are verified | Owner confirmation requested |
+| OD-12 | Speech engines | Voice capture/response is deferred until local/remote engine, licensing, language quality, privacy and device capability are verified | **Owner approved — 2026-12-21** |
 
 ### Explicit scope consequence
 
@@ -96,3 +96,21 @@ A2 remains **OPEN** until:
 7. The owner explicitly accepts A2 closure before Android implementation starts.
 
 Documentation completion alone is not A2 acceptance. No Android source implementation, merge, release or deployment is authorized by this register.
+
+
+## 5. Owner approval record — 2026-12-21
+
+The owner answered **Yes** to the explicit request to approve the proposed AKI SENTRA v1 defaults and deferrals. This records approval of OD-02 through OD-09 and OD-12 as shown in Section 2. OD-01 and OD-10 remain previously established product directions.
+
+The approval does **not** select the Android minSdk/targetSdk or reference handset (OD-11), set category-specific retention periods, approve a cryptographic implementation, constitute legal review, prove platform behavior, or close the A2 evidence gates. Those remain blockers. The owner also approved keeping Android implementation gated until A2 closure.
+
+## 6. Remaining owner/evidence gates
+
+- **OD-11:** confirm supported Android handset model(s), OS/API level range, minSdk and targetSdk. Required before finalizing manifest and role behavior.
+- **Retention schedule:** decide bounded periods and deletion semantics for each enabled data category before any persistent communication archive is released. Until then, the affected archive remains excluded.
+- **Cryptography:** evaluate candidate library/format, license, maintenance, Android ABI support, Keystore integration, migration and recovery; production vault remains excluded.
+- **Physical-device evidence:** validate role acquisition/revocation, notification permission/channel/DND behavior, family-event persistence and offline/process-death behavior on reference handset(s).
+- **CI and public repository hygiene:** add free exact-SHA workflows and artifacts; scan branch/history for secrets and ensure synthetic fixtures only.
+- **Legal review:** required before any recording, transcript or jurisdiction-sensitive communication feature is enabled.
+
+A2 remains **OPEN**. No Android implementation is authorized until these gates are closed or explicitly scoped out, evidence is attached, and the owner explicitly accepts A2 closure.
