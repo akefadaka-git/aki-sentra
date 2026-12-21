@@ -1,0 +1,112 @@
+name: Actions Recovery
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: aki-sentra-a2-actions-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover-a2-validation:
+    name: Cancel and verify stale A2 validation runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPOSITORY: ${{ github.repository }}
+    steps:
+      - name: Inventory and cancel A2 validation runs only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          report="a2-actions-recovery-report.txt"
+          : > "$report"
+
+          echo "Repository: $REPOSITORY" | tee -a "$report"
+          echo "Scope: workflow file .github/workflows/a2-documentation.yml only" | tee -a "$report"
+          echo "Recovery run ID: $GITHUB_RUN_ID" | tee -a "$report"
+
+          workflow_id="$(gh api --paginate "repos/$REPOSITORY/actions/workflows?per_page=100" --jq '.workflows[] | select(.path == ".github/workflows/a2-documentation.yml") | .id' | head -n 1)"
+          if [[ -z "$workflow_id" ]]; then
+            echo "ERROR: A2 documentation workflow was not found; no runs were changed." | tee -a "$report"
+            exit 1
+          fi
+          echo "A2 workflow ID: $workflow_id" | tee -a "$report"
+
+          list_active_runs() {
+            gh api --paginate "repos/$REPOSITORY/actions/workflows/$workflow_id/runs?per_page=100" \
+              --jq '.workflow_runs[] | select(.status == "queued" or .status == "in_progress") | [.id, .status, .head_sha, .event, .html_url] | @tsv'
+          }
+
+          echo "" | tee -a "$report"
+          echo "=== Initial active-run inventory ===" | tee -a "$report"
+          active="$(list_active_runs)"
+          if [[ -z "$active" ]]; then
+            echo "No queued or running A2 validation runs found." | tee -a "$report"
+            exit 0
+          fi
+          printf '%s\n' "$active" | tee -a "$report"
+
+          mapfile -t run_ids < <(printf '%s\n' "$active" | cut -f1)
+          for run_id in "${run_ids[@]}"; do
+            [[ "$run_id" == "$GITHUB_RUN_ID" ]] && continue
+            echo "Requesting cancellation for A2 run $run_id" | tee -a "$report"
+            if ! gh api --silent -X POST "repos/$REPOSITORY/actions/runs/$run_id/cancel"; then
+              echo "Normal cancellation request failed for $run_id; will verify and consider force-cancel." | tee -a "$report"
+            fi
+          done
+
+          echo "" | tee -a "$report"
+          echo "=== Verification window (up to 180 seconds) ===" | tee -a "$report"
+          deadline=$((SECONDS + 180))
+          remaining="$(list_active_runs || true)"
+          while [[ -n "$remaining" && $SECONDS -lt $deadline ]]; do
+            sleep 10
+            remaining="$(list_active_runs || true)"
+          done
+
+          if [[ -n "$remaining" ]]; then
+            echo "=== Force-cancel attempt for still-active A2 runs ===" | tee -a "$report"
+            printf '%s\n' "$remaining" | tee -a "$report"
+            mapfile -t remaining_ids < <(printf '%s\n' "$remaining" | cut -f1)
+            for run_id in "${remaining_ids[@]}"; do
+              [[ "$run_id" == "$GITHUB_RUN_ID" ]] && continue
+              if ! gh api --silent -X POST "repos/$REPOSITORY/actions/runs/$run_id/force-cancel"; then
+                echo "Force-cancel request failed for $run_id." | tee -a "$report"
+              fi
+            done
+          fi
+
+          echo "" | tee -a "$report"
+          echo "=== Final verification (up to 120 seconds) ===" | tee -a "$report"
+          deadline=$((SECONDS + 120))
+          remaining="$(list_active_runs || true)"
+          while [[ -n "$remaining" && $SECONDS -lt $deadline ]]; do
+            sleep 10
+            remaining="$(list_active_runs || true)"
+          done
+
+          if [[ -n "$remaining" ]]; then
+            echo "BLOCKED: These A2 validation runs remain queued/running after cancellation attempts:" | tee -a "$report"
+            printf '%s\n' "$remaining" | tee -a "$report"
+            echo "Escalation may require GitHub Support; no validation run was started." | tee -a "$report"
+            exit 1
+          fi
+
+          echo "PASS: No queued or running runs remain for the A2 documentation workflow." | tee -a "$report"
+          echo "No other workflow was cancelled. No validation run was started." | tee -a "$report"
+
+      - name: Upload recovery report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a2-actions-recovery-report-${{ github.run_id }}
+          path: a2-actions-recovery-report.txt
+          if-no-files-found: warn
+          retention-days: 30
