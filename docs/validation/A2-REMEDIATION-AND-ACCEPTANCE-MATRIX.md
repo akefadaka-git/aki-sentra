@@ -50,7 +50,7 @@ A2 cannot be marked complete based only on documentation. Collect:
 | Physical app validation (DEV-01–DEV-14) | NOT RUN; correctly reserved for post-A2 implementation/release acceptance |
 | IROKA endpoint/auth verification | Not available |
 | Legal review | Not performed; recording/transcripts and jurisdiction-sensitive features remain excluded pending review |
-| Secret/history scan | Gitleaks passed on `4c687e5d338cb390f74cb191b006e1f3dfeb9483`; 34 commits scanned across fetched refs; no leaks found. PR-event run pending on same SHA |
+| Secret/history scan | Historical Gitleaks pass on `4c687e5d338cb390f74cb191b006e1f3dfeb9483` scanned 34 commits with no leaks. This is not final-head evidence; final push and PR runs must pass on the current documentation SHA |
 | Merge/deployment | Not authorized; none performed |
 
 ## 5. Scope boundary
