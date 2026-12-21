@@ -32,7 +32,7 @@ if PLAN.is_file():
         ("36 (Android 16)", "initial targetSdk/API 36 is explicit"),
         ("SM-A165F", "reference handset model is explicit"),
         ("NOT RUN", "unexecuted device tests are not represented as passed"),
-        ("A2 remains OPEN", "A2 remains open"),
+        (bool(re.search(r"A2 (?:status )?remains \\*{0,2}OPEN\\*{0,2}", plan, re.IGNORECASE)), "A2 remains open"),
     ]:
         require(token in plan, description)
 
