@@ -25,29 +25,38 @@ if PLAN.is_file():
     require(ids == expected, "DEV-01 through DEV-14 appear exactly once and in order")
     for token, description in [
         ("minSdk", "minSdk policy present"),
-        ("26 (Android 8.0)", "provisional minSdk 26 is explicit"),
+        ("31 (Android 12)", "owner-approved minSdk 31 is explicit"),
         ("compileSdk", "compileSdk policy present"),
         ("37 (Android 17)", "compileSdk/API 37 is explicit"),
         ("targetSdk", "targetSdk policy present"),
         ("36 (Android 16)", "initial targetSdk/API 36 is explicit"),
         ("SM-A165F", "reference handset model is explicit"),
+        ("ro.build.version.sdk=37", "actual handset API property is recorded"),
+        ("samsung/a16nsxx/a16:17/CP2A.260605.016/A165FXXSCEZL2:user/release-keys", "full handset fingerprint is recorded"),
         ("NOT RUN", "unexecuted device tests are not represented as passed"),
-        (bool(re.search(r"A2 (?:status )?remains \\*{0,2}OPEN\\*{0,2}", plan, re.IGNORECASE)), "A2 remains open"),
     ]:
         require(token in plan, description)
+    require("26 (Android 8.0)" not in plan, "obsolete minSdk 26 proposal is absent")
+    require(bool(re.search(r"A2 (?:status )?remains \*{0,2}OPEN\*{0,2}", plan, re.IGNORECASE)),
+            "A2 remains open (bold or plain Markdown accepted)")
 
 if REGISTER.is_file():
     reg = REGISTER.read_text(encoding="utf-8")
-    require("minSdk 26 (provisional)" in reg and "compileSdk 37" in reg and "targetSdk 36" in reg,
-            "owner register matches proposed SDK policy")
+    require("minSdk 31 (Android 12)" in reg and "compileSdk 37" in reg and "targetSdk 36" in reg,
+            "owner register matches approved SDK policy")
     require("SM-A165F" in reg and "Android 17" in reg, "owner register records confirmed device")
+    require("ro.build.version.sdk" in reg and "A165FXXSCEZL2:user/release-keys" in reg,
+            "owner register records ADB API/fingerprint evidence")
     require("A2 remains **OPEN**" in reg, "owner register preserves A2 open state")
+    require("minSdk 26" not in reg, "obsolete minSdk 26 proposal is absent")
 
 if MATRIX.is_file():
     matrix = MATRIX.read_text(encoding="utf-8")
     require("A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md" in matrix,
             "acceptance matrix links SDK/device plan")
     require("DEV-01–DEV-14" in matrix, "acceptance matrix tracks all 14 device tests")
+    require("minSdk 31" in matrix and "API 37" in matrix,
+            "acceptance matrix reflects approved minSdk and verified handset API")
 
 # Validate relative Markdown links in the three controlling documents.
 for path in (PLAN, REGISTER, MATRIX):
