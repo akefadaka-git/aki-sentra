@@ -85,3 +85,12 @@ No recovery secret is transmitted to IROKA or stored in the same location as the
 ## 9. Release blockers
 
 No vault release until algorithm/library selection, key invalidation behavior, migration/rotation tests, backup exclusion and owner-facing recovery UX are reviewed and pass on supported devices.
+
+
+## 10. Normative Keystore invalidation clarification
+
+Biometric enrollment and secure-lock-screen changes can irreversibly invalidate authentication-bound Android Keystore keys depending on API level and the selected authentication configuration. The implementation must choose and document whether the wrapping key requires per-use authentication, a time-bounded authentication window, biometric-only authentication, or device-credential eligibility. These choices have different security and invalidation semantics; they are not interchangeable.
+
+Do not promise that biometric enrollment changes will preserve access. Before enabling the vault, show the owner the consequences of biometric/lock-screen changes and the exact recovery limitation. If a key is permanently invalidated and no independently approved recovery material exists, fail closed and clearly report that the protected data is unrecoverable. Do not silently create a replacement key and imply it decrypts prior data.
+
+Official API behavior must be verified against the selected min/target SDK. The owner decision register records that the cryptographic library and vault release remain gated.
