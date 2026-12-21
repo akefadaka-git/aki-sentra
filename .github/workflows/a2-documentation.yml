@@ -5,14 +5,14 @@ on:
     branches:
       - docs/a2-focused-remediation
     paths:
-      - "docs/validation/**"
+      - "docs/**"
       - "tools/validate_a2_docs.py"
       - ".github/workflows/a2-documentation.yml"
   pull_request:
     branches:
       - docs/a1-a2-architecture-baseline
     paths:
-      - "docs/validation/**"
+      - "docs/**"
       - "tools/validate_a2_docs.py"
       - ".github/workflows/a2-documentation.yml"
   workflow_dispatch:
