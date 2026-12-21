@@ -3,6 +3,7 @@
 from pathlib import Path
 import os
 import re
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,7 +72,7 @@ for path in (PLAN, REGISTER, MATRIX):
             require((path.parent / rel).resolve().is_file(),
                     f"relative link resolves: {path.relative_to(ROOT)} -> {rel}")
 
-sha = os.environ.get("GITHUB_SHA", "local-unpinned")
+sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
 lines = [
     "AKI SENTRA A2 documentation validation",
     f"tested_sha={sha}",
