@@ -1,10 +1,12 @@
 # A2 — Android SDK Policy and Physical-Device Acceptance Plan
 
 - Document: AKIS-A2-ANDROID-004
-- Version: 0.1
+- Version: 0.2
 - Status: Proposed policy recorded; physical execution and A2 evidence remain OPEN
-- Reference device: Samsung Galaxy A16 4G (SM-A165F), owner-confirmed Android 17
-- Device API: Android 17 / API 37 (verify `ro.build.version.sdk` and full build fingerprint on the handset before test execution)
+- Reference device: Samsung Galaxy A16 4G (SM-A165F), owner-reported Android 17, One UI 9.0
+- Security patch: 2026-11-05 (owner-reported)
+- Build number: `CP2A.260605.016.A165FXXSCEZL2` (owner-reported)
+- Device API: Android 17 / API 37 is the expected mapping; verify `ro.build.version.sdk` and capture the full build fingerprint on the handset before test execution
 
 ## 1. SDK policy
 
@@ -31,16 +33,20 @@ Official references:
 
 ## 2. Reference-device record
 
-The owner confirmed:
+The owner reported and confirmed:
 - Manufacturer/model: Samsung Galaxy A16 4G
 - Model identifier: `SM-A165F`
 - Installed Android version: Android 17
+- One UI version: 9.0
+- Android security patch level: 5 November 2026
+- Build number: `CP2A.260605.016.A165FXXSCEZL2`
 - Test role: primary physical-device acceptance target
 
 Before execution, capture without personal content:
 - `ro.product.model` and `ro.product.device`;
 - `ro.build.version.release`, `ro.build.version.sdk` and `ro.build.version.security_patch`;
-- One UI version and full build fingerprint;
+- Full `ro.build.fingerprint` and `ro.build.display.id`;
+- Reconfirm One UI version and compare the captured security patch/build values with the owner-reported record;
 - app version, exact tested Git SHA and test date.
 
 The device metadata above is not yet a test result. No physical tests are claimed as executed.
