@@ -14,6 +14,7 @@
 | Permission/role staging and revocation | [Permission and Role Matrix](../architecture/A2-PERMISSION-AND-ROLE-MATRIX.md) | Manifest/API review; role onboarding and revocation tests on target API levels |
 | IROKA transport, scope, replay and action authorization | [IROKA Security Contract](../integration/A2-IROKA-SECURITY-CONTRACT.md) | Verified runtime API/auth specification; contract tests; data-retention review |
 | Retention, export, backup, recording consent | [Data Lifecycle and Recording Policy](../privacy/A2-DATA-LIFECYCLE-AND-RECORDING-POLICY.md) | Owner decisions; jurisdiction-specific legal review; backup/export/deletion tests |
+| SDK policy and physical-device acceptance | [Android SDK and Device Acceptance Plan](A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md) | Confirm minSdk floor/toolchain; execute DEV-01–DEV-14 on SM-A165F / Android 17; exact-SHA evidence |
 
 ## 2. Required evidence categories
 
@@ -45,7 +46,7 @@ A2 cannot be marked complete based only on documentation. Collect:
 | Documentation remediation | Prepared on this branch |
 | Android build | Not run |
 | Unit/instrumentation tests | Not run |
-| Physical-device validation | Not run |
+| Physical-device validation (DEV-01–DEV-14) | Not run; reference handset confirmed as SM-A165F / Android 17 |
 | IROKA endpoint/auth verification | Not available |
 | Legal review | Not performed |
 | Secret/history scan | Not yet run for this remediation branch |
@@ -53,7 +54,7 @@ A2 cannot be marked complete based only on documentation. Collect:
 
 ## 5. Scope boundary
 
-This branch changes documentation only. It does not add Android source code, workflows, dependencies, credentials, endpoints, production data or runtime behavior. PR #1 remains the original draft baseline; this remediation branch is separate and must not be merged without explicit owner authorization.
+This branch changes documentation and documentation-validation CI only. It does not add Android source code, app dependencies, credentials, endpoints, production data or runtime behavior. PR #1 remains the original draft baseline; this remediation branch is separate and must not be merged without explicit owner authorization.
 
 
 ## 6. Owner decisions and binding clarifications
