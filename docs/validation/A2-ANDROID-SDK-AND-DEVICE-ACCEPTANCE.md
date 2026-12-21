@@ -1,8 +1,8 @@
 # A2 — Android SDK Policy and Physical-Device Acceptance Plan
 
 - Document: AKIS-A2-ANDROID-004
-- Version: 0.2
-- Status: Proposed policy recorded; physical execution and A2 evidence remain OPEN
+- Version: 0.3
+- Status: Owner-reported device details recorded; no-code API/fingerprint verification pending; app-behavior tests reserved for post-A2 release acceptance
 - Reference device: Samsung Galaxy A16 4G (SM-A165F), owner-reported Android 17, One UI 9.0
 - Security patch: 2026-11-05 (owner-reported)
 - Build number: `CP2A.260605.016.A165FXXSCEZL2` (owner-reported)
@@ -49,11 +49,11 @@ Before execution, capture without personal content:
 - Reconfirm One UI version and compare the captured security patch/build values with the owner-reported record;
 - app version, exact tested Git SHA and test date.
 
-The device metadata above is not yet a test result. No physical tests are claimed as executed.
+The device metadata above is owner-reported and is not a test result. Before A2 closure, perform only no-code identity qualification: capture `ro.build.version.sdk` and the full `ro.build.fingerprint` (for example through Android Debug Bridge) and compare them with the owner-reported record. Do not install or run an AKI SENTRA app before A2 is explicitly accepted.
 
-## 3. Physical acceptance matrix
+## 3. Post-A2 physical app acceptance matrix
 
-All tests use synthetic fixtures and a dedicated test build. Emergency tests must not call, message or notify real family members or emergency services. Record exact app SHA, device build and sanitized evidence for every executed test.
+These are post-A2 implementation/release acceptance tests. They require an implemented dedicated test build and therefore must not be treated as A2 pre-closure tasks. All tests use synthetic fixtures. Emergency tests must not call, message or notify real family members or emergency services. Record exact app SHA, device build and sanitized evidence for every executed test.
 
 | ID | Area | Procedure | Pass condition | Current status |
 |---|---|---|---|---|
@@ -95,6 +95,6 @@ Never attach real messages, contacts, phone numbers, recordings, credentials, to
 
 ## 6. A2 status and exit dependency
 
-This document records a proposed SDK policy and a test plan only. DEV-01 through DEV-14 are all NOT RUN. A2 remains OPEN pending SDK/dependency review, cryptographic review, applicable retention/legal evidence, physical-device execution, CI evidence and public-repository secret/history review. Documentation or a green documentation workflow does not close A2.
+This document records a proposed SDK policy and owner-reported device details. DEV-01 through DEV-14 are all NOT RUN and are post-A2 app release gates. A2 pre-implementation closure requires: owner confirmation of the minSdk support floor; compatible SDK/toolchain/dependency review; no-code capture of actual `ro.build.version.sdk` and full build fingerprint; and successful exact-SHA push and pull_request documentation CI plus full reachable-history secret scan. Production vault cryptography, retention deletion tests, recording/legal review and runtime role/permission tests are deferred feature/release gates while those capabilities are excluded or not yet implemented. A green documentation workflow alone does not close A2.
 
-No Android implementation, merge, release or deployment is authorized until all A2 exit gates are satisfied and the owner explicitly accepts A2 closure.
+No Android implementation, merge, release or deployment is authorized until all A2 pre-implementation exit gates are satisfied and the owner explicitly accepts A2 closure. DEV-01–DEV-14 remain mandatory after implementation and before release.
