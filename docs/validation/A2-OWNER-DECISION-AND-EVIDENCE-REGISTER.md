@@ -80,8 +80,8 @@ If OD-02 through OD-08 and OD-12 are accepted as deferred/off for v1, Android fo
 | IROKA integration | No deployable mobile API contract identified in inspected repository | Explicit deferral accepted, or later verified gateway/API + auth + retention + contract tests |
 | Privacy and retention | Collection principles present; category retention periods not approved | Owner decisions per category; legal review before recording/voice or jurisdiction-sensitive data handling |
 | Target device | Owner confirmed Samsung Galaxy A16 4G (SM-A165F), Android 17. Physical acceptance plan defines DEV-01–DEV-14; all are NOT RUN. | Capture actual API/build/One UI/security patch and execute all applicable tests with exact-SHA evidence |
-| CI / exact SHA | No AKI SENTRA workflow runs or test artifacts exist yet | Free GitHub Actions workflows, exact-SHA test evidence and artifact retention |
-| Public repository hygiene | No secret/history scan evidence for this remediation branch | Secret scan and history review; synthetic fixtures only |
+| CI / exact SHA | Documentation validation passed 27/27 on SHA `c584f5f02683dc0ef2dfa30113a36343c170a8ff`; push run 50706179053 completed successfully. Artifact `a2-documentation-validation-c584f5f02683dc0ef2dfa30113a36343c170a8ff`; SHA-256 `85738be1f8d705ca53b73fab3d49d344d338979f3dc22298e7e33356e1429aa2`. | Add Android unit/instrumentation workflows only after A2 acceptance; retain exact-SHA evidence |
+| Public repository hygiene | Gitleaks full reachable Git-history scan completed on SHA `c584f5f02683dc0ef2dfa30113a36343c170a8ff`; report `[]` (no findings). Included in artifact above. Scan used full-history checkout and `--log-opts=--all`. | Manual owner review of repository content/history and any future new commits; keep secrets and real user data out of public repo |
 | Legal review | Not performed | Qualified review for each launch jurisdiction before recording or regulated capabilities |
 
 ## 4. A2 exit rule
@@ -102,7 +102,7 @@ Documentation completion alone is not A2 acceptance. No Android source implement
 
 The owner answered **Yes** to the explicit request to approve the proposed AKI SENTRA v1 defaults and deferrals. This records approval of OD-02 through OD-09 and OD-12 as shown in Section 2. OD-01 and OD-10 remain previously established product directions.
 
-The approval does **not** select the Android minSdk/targetSdk or reference handset (OD-11), set category-specific retention periods, approve a cryptographic implementation, constitute legal review, prove platform behavior, or close the A2 evidence gates. Those remain blockers. The owner also approved keeping Android implementation gated until A2 closure.
+The approval does **not** approve minSdk 26 as final (it remains provisional), set category-specific retention periods, approve a cryptographic implementation, constitute legal review, prove physical platform behavior, or close the A2 evidence gates. Those remain blockers. The owner also approved keeping Android implementation gated until A2 closure.
 
 ## 6. Remaining owner/evidence gates
 
@@ -110,7 +110,7 @@ The approval does **not** select the Android minSdk/targetSdk or reference hands
 - **Retention schedule:** decide bounded periods and deletion semantics for each enabled data category before any persistent communication archive is released. Until then, the affected archive remains excluded.
 - **Cryptography:** evaluate candidate library/format, license, maintenance, Android ABI support, Keystore integration, migration and recovery; production vault remains excluded.
 - **Physical-device evidence:** validate role acquisition/revocation, notification permission/channel/DND behavior, family-event persistence and offline/process-death behavior on reference handset(s).
-- **CI and public repository hygiene:** add free exact-SHA workflows and artifacts; scan branch/history for secrets and ensure synthetic fixtures only.
+- **CI and public repository hygiene:** documentation workflow and full reachable-history Gitleaks scan passed on `c584f5f02683dc0ef2dfa30113a36343c170a8ff`; Android test CI remains future work after A2 acceptance. Continue owner review and keep synthetic fixtures only.
 - **Legal review:** required before any recording, transcript or jurisdiction-sensitive communication feature is enabled.
 
 A2 remains **OPEN**. No Android implementation is authorized until these gates are closed or explicitly scoped out, evidence is attached, and the owner explicitly accepts A2 closure.
