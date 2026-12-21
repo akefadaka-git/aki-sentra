@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: a2-doc-validation-${{ github.event.pull_request.head.sha || github.sha }}
+  group: a2-doc-validation-${{ github.event_name }}-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: true
 
 jobs:
