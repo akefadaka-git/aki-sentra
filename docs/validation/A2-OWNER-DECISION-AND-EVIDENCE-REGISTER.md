@@ -62,7 +62,7 @@ The owner explicitly approved the proposed v1 defaults and deferrals on 2026-12-
 | OD-08 | Vault cryptography | Do not select SQLCipher or another database encryption package until compatibility, maintenance, license, ABI and migration review is documented; no vault data release before approval | **Owner approved — 2026-12-21**; vault remains deferred |
 | OD-09 | Emergency escalation | Local event/alert only by default. External calls/messages require explicit per-destination configuration, current role/permission and the configured approval rule. No emergency-services automation | **Owner approved — 2026-12-21** |
 | OD-10 | Amharic/English | Amharic-first with English support; safety-critical Amharic phrases and prompts require competent human review | Previously established product direction; phrase corpus review pending |
-| OD-11 | Android support floor and target | Select minSdk/targetSdk only after confirming supported handset/API range and reviewing current Android requirements | Owner decision required |
+| OD-11 | Android support floor and target | Proposed: minSdk 26 (provisional), compileSdk 37, initial targetSdk 36; targetSdk 37 is gated. Reference handset: Samsung Galaxy A16 4G (SM-A165F), owner-confirmed Android 17. See [SDK and device acceptance plan](A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md). | Owner confirmed handset/OS; SDK policy documented as proposal on 2026-12-21. minSdk remains provisional; physical tests NOT RUN; A2 OPEN |
 | OD-12 | Speech engines | Voice capture/response is deferred until local/remote engine, licensing, language quality, privacy and device capability are verified | **Owner approved — 2026-12-21** |
 
 ### Explicit scope consequence
@@ -74,12 +74,12 @@ If OD-02 through OD-08 and OD-12 are accepted as deferred/off for v1, Android fo
 | Evidence item | Current finding | Closure evidence |
 |---|---|---|
 | PR #2 document review | Reviewed; clarifications recorded here | Owner accepts this register and PR review findings |
-| Android API matrix | Official API constraints reviewed at a high level; exact SDK not selected | SDK decision, manifest/API review, emulator and physical-device tests |
+| Android SDK / API matrix | Proposed minSdk 26 (provisional), compileSdk 37, initial targetSdk 36; targetSdk 37 gated. Google Play API 36 submission requirement and Android 17 SDK guidance referenced in the SDK/device plan. | Confirm support floor and toolchain/dependency compatibility; manifest/API review; execute DEV-01–DEV-14 on the reference handset; recheck Play policy before submission |
 | Family policy | Deterministic intent documented; transition/notification semantics clarified above | Pure unit tests, state-transition coverage, process-death/reboot and airplane-mode tests |
 | Key lifecycle | Proposed KEK/DEK model only; no crypto library selected | Dependency/license/security review, threat review, key lifecycle/migration/backup tests |
 | IROKA integration | No deployable mobile API contract identified in inspected repository | Explicit deferral accepted, or later verified gateway/API + auth + retention + contract tests |
 | Privacy and retention | Collection principles present; category retention periods not approved | Owner decisions per category; legal review before recording/voice or jurisdiction-sensitive data handling |
-| Target device | No physical-device test evidence attached to this PR | Owner confirms reference handset(s); test evidence records model, OS build, API level and results |
+| Target device | Owner confirmed Samsung Galaxy A16 4G (SM-A165F), Android 17. Physical acceptance plan defines DEV-01–DEV-14; all are NOT RUN. | Capture actual API/build/One UI/security patch and execute all applicable tests with exact-SHA evidence |
 | CI / exact SHA | No AKI SENTRA workflow runs or test artifacts exist yet | Free GitHub Actions workflows, exact-SHA test evidence and artifact retention |
 | Public repository hygiene | No secret/history scan evidence for this remediation branch | Secret scan and history review; synthetic fixtures only |
 | Legal review | Not performed | Qualified review for each launch jurisdiction before recording or regulated capabilities |
@@ -106,7 +106,7 @@ The approval does **not** select the Android minSdk/targetSdk or reference hands
 
 ## 6. Remaining owner/evidence gates
 
-- **OD-11:** confirm supported Android handset model(s), OS/API level range, minSdk and targetSdk. Required before finalizing manifest and role behavior.
+- **OD-11:** handset confirmed as Samsung Galaxy A16 4G (SM-A165F), Android 17. Proposed SDK policy: minSdk 26 provisional, compileSdk 37, initial targetSdk 36, targetSdk 37 gated. Confirm minSdk support floor and dependency/toolchain compatibility; execute DEV-01–DEV-14. See [SDK and device acceptance plan](A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md).
 - **Retention schedule:** decide bounded periods and deletion semantics for each enabled data category before any persistent communication archive is released. Until then, the affected archive remains excluded.
 - **Cryptography:** evaluate candidate library/format, license, maintenance, Android ABI support, Keystore integration, migration and recovery; production vault remains excluded.
 - **Physical-device evidence:** validate role acquisition/revocation, notification permission/channel/DND behavior, family-event persistence and offline/process-death behavior on reference handset(s).
