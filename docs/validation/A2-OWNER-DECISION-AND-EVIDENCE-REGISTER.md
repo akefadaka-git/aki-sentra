@@ -1,10 +1,10 @@
 # AKI SENTRA A2 — Owner Decision and Evidence Register
 
 - Document: AKIS-A2-DEC-003
-- Version: 0.3
+- Version: 0.4
 - Applies to: PR #1 A1/A2 baseline and PR #2 focused remediation
-- Status: Owner-approved v1 scope defaults recorded on 2026-12-21; technical/evidence gates remain open
-- Review basis: AKI SENTRA PR #2 head `adc4a7a8fd85b615a8c41c6c735fdcdaca2da95d`; IROKA repository main `911e4e0dd75d0f51d5f4200666064217c54f1793`
+- Status: Owner-approved v1 scope and retention recorded on 2026-12-21; pre-implementation A2 closure gates narrowed and tracked below
+- Review basis: AKI SENTRA PR #2 head `4c687e5d338cb390f74cb191b006e1f3dfeb9483`; IROKA repository main `911e4e0dd75d0f51d5f4200666064217c54f1793`
 
 ## 1. Binding clarifications from review
 
@@ -62,7 +62,7 @@ The owner explicitly approved the proposed v1 defaults and deferrals on 2026-12-
 | OD-08 | Vault cryptography | Do not select SQLCipher or another database encryption package until compatibility, maintenance, license, ABI and migration review is documented; no vault data release before approval | **Owner approved — 2026-12-21**; vault remains deferred |
 | OD-09 | Emergency escalation | Local event/alert only by default. External calls/messages require explicit per-destination configuration, current role/permission and the configured approval rule. No emergency-services automation | **Owner approved — 2026-12-21** |
 | OD-10 | Amharic/English | Amharic-first with English support; safety-critical Amharic phrases and prompts require competent human review | Previously established product direction; phrase corpus review pending |
-| OD-11 | Android support floor and target | Proposed: minSdk 26 (provisional), compileSdk 37, initial targetSdk 36; targetSdk 37 is gated. Reference handset: Samsung Galaxy A16 4G (SM-A165F), owner-confirmed Android 17. See [SDK and device acceptance plan](A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md). | Owner confirmed handset/OS; SDK policy documented as proposal on 2026-12-21. minSdk remains provisional; physical tests NOT RUN; A2 OPEN |
+| OD-11 | Android support floor and target | Proposed: minSdk 26 (provisional), compileSdk 37, initial targetSdk 36; targetSdk 37 is gated. Reference handset: Samsung Galaxy A16 4G (SM-A165F), owner-confirmed Android 17. See [SDK and device acceptance plan](A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md). | Owner-reported handset record now includes One UI 9.0, security patch 2026-11-05 and build `CP2A.260605.016.A165FXXSCEZL2`; actual API property and full fingerprint remain unverified. minSdk remains provisional; app-behavior tests are post-implementation release gates |
 | OD-12 | Speech engines | Voice capture/response is deferred until local/remote engine, licensing, language quality, privacy and device capability are verified | **Owner approved — 2026-12-21** |
 
 ### Explicit scope consequence
@@ -74,14 +74,14 @@ If OD-02 through OD-08 and OD-12 are accepted as deferred/off for v1, Android fo
 | Evidence item | Current finding | Closure evidence |
 |---|---|---|
 | PR #2 document review | Reviewed; clarifications recorded here | Owner accepts this register and PR review findings |
-| Android SDK / API matrix | Proposed minSdk 26 (provisional), compileSdk 37, initial targetSdk 36; targetSdk 37 gated. Google Play API 36 submission requirement and Android 17 SDK guidance referenced in the SDK/device plan. | Confirm support floor and toolchain/dependency compatibility; manifest/API review; execute DEV-01–DEV-14 on the reference handset; recheck Play policy before submission |
+| Android SDK / API matrix | Proposed minSdk 26 (provisional), compileSdk 37, initial targetSdk 36; targetSdk 37 gated. Google Play API 36 submission requirement and Android 17 SDK guidance are referenced in the SDK/device plan. | **A2 gate:** owner confirms minSdk support floor; review compatible Gradle/JDK/AGP and dependency floors; capture actual handset API and full build fingerprint. **Post-A2 release gate:** manifest/API review and DEV-01–DEV-14 on the implemented app; recheck Play policy before submission |
 | Family policy | Deterministic intent documented; transition/notification semantics clarified above | Pure unit tests, state-transition coverage, process-death/reboot and airplane-mode tests |
-| Key lifecycle | Proposed KEK/DEK model only; no crypto library selected | Dependency/license/security review, threat review, key lifecycle/migration/backup tests |
+| Key lifecycle | Proposed KEK/DEK constraints documented; production vault is explicitly excluded from v1 | Cryptographic library, format, key lifecycle, migration and recovery review are **deferred feature gates** and must pass before any production vault is enabled; they do not block the vault-free v1 foundation |
 | IROKA integration | No deployable mobile API contract identified in inspected repository | Explicit deferral accepted, or later verified gateway/API + auth + retention + contract tests |
-| Privacy and retention | Collection principles and owner-approved v1 schedule recorded: active emergency events until resolved/dismissed; resolved emergency records 90 days; diagnostic logs 30 days; security audit events 180 days. Recording, transcripts, passive full-content archive, cloud sync/backup and remote IROKA remain excluded. | Implement bounded, restart-safe deletion and verify with tests; legal review remains required before any recording/voice or jurisdiction-sensitive capability |
-| Target device | Owner confirmed Samsung Galaxy A16 4G (SM-A165F), Android 17. Physical acceptance plan defines DEV-01–DEV-14; all are NOT RUN. | Capture actual API/build/One UI/security patch and execute all applicable tests with exact-SHA evidence |
-| CI / exact SHA | Documentation validation passed 27/27 on SHA `c584f5f02683dc0ef2dfa30113a36343c170a8ff`; push run 50706179053 completed successfully. Artifact `a2-documentation-validation-c584f5f02683dc0ef2dfa30113a36343c170a8ff`; SHA-256 `85738be1f8d705ca53b73fab3d49d344d338979f3dc22298e7e33356e1429aa2`. | Add Android unit/instrumentation workflows only after A2 acceptance; retain exact-SHA evidence |
-| Public repository hygiene | Gitleaks full reachable Git-history scan completed on SHA `c584f5f02683dc0ef2dfa30113a36343c170a8ff`; report `[]` (no findings). Included in artifact above. Scan used full-history checkout and `--log-opts=--all`. | Manual owner review of repository content/history and any future new commits; keep secrets and real user data out of public repo |
+| Privacy and retention | Owner-approved schedule is recorded in the normative policy: active emergency events until resolved/dismissed; resolved emergency records 90 days; diagnostic logs 30 days; security audit events 180 days. Recording, transcripts, passive full-content archive, cloud sync/backup and remote IROKA remain excluded. | **Post-A2 release gate:** implement and test bounded, restart-safe deletion. Legal/consent review remains a prerequisite before any excluded recording, transcript or jurisdiction-sensitive capability is activated; those features stay out of v1 |
+| Target device | Owner reports Samsung Galaxy A16 4G (SM-A165F), Android 17, One UI 9.0, patch 2026-11-05, build `CP2A.260605.016.A165FXXSCEZL2`. Actual `ro.build.version.sdk` and full fingerprint are not yet verified. DEV-01–DEV-14 remain NOT RUN and are app-behavior tests. | **A2 gate:** capture API property and full fingerprint without personal data. **Post-A2 release gate:** execute applicable DEV-01–DEV-14 on an implemented test build with exact-SHA evidence |
+| CI / exact SHA | On head `4c687e5d338cb390f74cb191b006e1f3dfeb9483`, push run **50707628396** completed successfully: 27 checks passed, 0 failed; Gitleaks scanned 34 commits / approximately 109 KB and reported `no leaks found`; artifact SHA-256 `1f1bf2d546ff24be8fa21cccc0b553c0d02a7e1d038ce23659b751c5d27bc912`. PR-event run **50707635218** is queued for the same head. | Require both push and PR event runs to complete successfully on the final documentation SHA; retain exact-SHA artifacts. Android test workflows are post-A2 implementation work |
+| Public repository hygiene | Gitleaks full reachable-history scan passed on head `4c687e5d338cb390f74cb191b006e1f3dfeb9483`; workflow fetched all branches/tags and scanned `--all`; 34 commits scanned; no leaks found. | Automated scan evidence is complete for this head. Continue the public-repository rule: synthetic fixtures only; never commit credentials, real communications, contacts, recordings or family data. Re-scan each material update |
 | Legal review | Not performed | Qualified review for each launch jurisdiction before recording or regulated capabilities |
 
 ## 4. A2 exit rule
@@ -90,10 +90,12 @@ A2 remains **OPEN** until:
 1. The owner records dispositions for OD-02 through OD-12 (approval, amendment or explicit deferral).
 2. The initial-release scope explicitly excludes every capability whose legal, device, service or cryptographic gate remains open.
 3. The family-policy contradictions and transition semantics in this register are incorporated into the normative specification.
-4. A supported Android API range and reference handset are identified.
-5. A2's remaining evidence is either produced or explicitly deferred with the affected feature removed from v1.
-6. Public-repository secret/history review is completed.
-7. The owner explicitly accepts A2 closure before Android implementation starts.
+4. A supported Android API range and reference handset are identified; the owner confirms the final minSdk floor and the handset's actual API property/full build fingerprint is captured without personal data.
+5. A2's remaining pre-implementation evidence is either produced or explicitly deferred with the affected feature removed from v1. Production vault cryptography, recording/legal review and remote IROKA are deferred feature gates because those capabilities are excluded from v1.
+6. Public-repository full reachable-history secret scan is completed on the final documentation head; future public commits continue to use synthetic fixtures only.
+7. App-behavior checks DEV-01–DEV-14, Android unit/instrumentation tests, retention deletion tests and role/permission runtime checks are explicitly post-A2 implementation/release gates; they cannot be run before implementation and must not be represented as A2 pre-closure evidence.
+8. The final exact-SHA push and pull_request documentation CI runs both complete successfully.
+9. The owner explicitly accepts A2 closure before Android implementation starts.
 
 Documentation completion alone is not A2 acceptance. No Android source implementation, merge, release or deployment is authorized by this register.
 
@@ -102,15 +104,14 @@ Documentation completion alone is not A2 acceptance. No Android source implement
 
 The owner answered **Yes** to the explicit request to approve the proposed AKI SENTRA v1 defaults and deferrals. This records approval of OD-02 through OD-09 and OD-12 as shown in Section 2. OD-01 and OD-10 remain previously established product directions. The owner separately approved the exact v1 retention schedule on 2026-12-21: active emergency events until resolved or dismissed; resolved emergency records for 90 days after resolution; diagnostic logs for 30 days; security audit events for 180 days. The privacy policy records the normative schedule.
 
-The approval does **not** approve minSdk 26 as final (it remains provisional), approve a cryptographic implementation, constitute legal review, prove physical platform behavior, or close the A2 evidence gates. Those remain blockers. The owner also approved keeping Android implementation gated until A2 closure.
+The approval does **not** approve minSdk 26 as final (it remains provisional), approve a cryptographic implementation, constitute legal review, prove physical platform behavior, or close the A2 evidence gates. The owner also approved keeping Android implementation gated until A2 closure. The owner-reported device details are: SM-A165F, Android 17, One UI 9.0, security patch 2026-11-05, build `CP2A.260605.016.A165FXXSCEZL2`; API property and full fingerprint still require no-code verification.
 
 ## 6. Remaining owner/evidence gates
 
-- **OD-11:** handset confirmed as Samsung Galaxy A16 4G (SM-A165F), Android 17. Proposed SDK policy: minSdk 26 provisional, compileSdk 37, initial targetSdk 36, targetSdk 37 gated. Confirm minSdk support floor and dependency/toolchain compatibility; execute DEV-01–DEV-14. See [SDK and device acceptance plan](A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md).
-- **Retention schedule:** periods approved for active emergency events (until resolved/dismissed), resolved emergency records (90 days), diagnostic logs (30 days) and security audit events (180 days). Implement restart-safe, idempotent deletion and test the boundaries. Recording, transcripts and passive full-content archives remain excluded from v1.
-- **Cryptography:** evaluate candidate library/format, license, maintenance, Android ABI support, Keystore integration, migration and recovery; production vault remains excluded.
-- **Physical-device evidence:** validate role acquisition/revocation, notification permission/channel/DND behavior, family-event persistence and offline/process-death behavior on reference handset(s).
-- **CI and public repository hygiene:** documentation workflow and full reachable-history Gitleaks scan passed on `c584f5f02683dc0ef2dfa30113a36343c170a8ff`; Android test CI remains future work after A2 acceptance. Continue owner review and keep synthetic fixtures only.
-- **Legal review:** required before any recording, transcript or jurisdiction-sensitive communication feature is enabled.
+- **OD-11 / SDK floor:** owner-reported handset is Samsung Galaxy A16 4G (SM-A165F), Android 17, One UI 9.0, patch 2026-11-05, build `CP2A.260605.016.A165FXXSCEZL2`. minSdk 26 remains provisional and needs owner decision; compileSdk 37, initial targetSdk 36 and gated targetSdk 37 remain proposed. Capture `ro.build.version.sdk` and full build fingerprint before A2 closure. See [SDK and device acceptance plan](A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md).
+- **Post-A2 implementation/release evidence:** execute DEV-01–DEV-14, Android unit/instrumentation tests, runtime role/permission checks and retention-deletion boundary tests on an implemented test build. These are not pre-implementation A2 gates.
+- **Cryptography:** production vault is excluded from v1; library/format, license, ABI, Keystore, migration and recovery review is deferred until before vault activation, not a blocker for a vault-free v1 foundation.
+- **CI and public repository hygiene:** push run 50707628396 passed on `4c687e5d338cb390f74cb191b006e1f3dfeb9483` with 27/27 checks and a clean 34-commit Gitleaks scan; PR run 50707635218 is queued for that same head. Final-head dual-event CI remains pending. Continue synthetic-fixture-only public-repo hygiene.
+- **Legal review:** not performed; recording, transcripts and other jurisdiction-sensitive capabilities remain excluded until qualified legal/consent review is completed.
 
 A2 remains **OPEN**. No Android implementation is authorized until these gates are closed or explicitly scoped out, evidence is attached, and the owner explicitly accepts A2 closure.
