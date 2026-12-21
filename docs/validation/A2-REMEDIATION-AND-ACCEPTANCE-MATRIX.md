@@ -1,9 +1,9 @@
 # A2 Focused Remediation — Acceptance and Evidence Matrix
 
 - Document: AKIS-A2-REMED-001
-- Version: 0.1
+- Version: 0.2
 - Branch: docs/a2-focused-remediation
-- Status: Documentation remediation prepared; no implementation or device evidence claimed
+- Status: Reviewed with owner-decision register added; A2 remains open pending owner dispositions and external/device evidence
 
 ## 1. Remediation map
 
@@ -54,3 +54,12 @@ A2 cannot be marked complete based only on documentation. Collect:
 ## 5. Scope boundary
 
 This branch changes documentation only. It does not add Android source code, workflows, dependencies, credentials, endpoints, production data or runtime behavior. PR #1 remains the original draft baseline; this remediation branch is separate and must not be merged without explicit owner authorization.
+
+
+## 6. Owner decisions and binding clarifications
+
+See [A2 Owner Decision and Evidence Register](A2-OWNER-DECISION-AND-EVIDENCE-REGISTER.md). That register is the controlling disposition record for proposed initial-release scope, Android capability constraints, emergency notification semantics and IROKA integration status.
+
+The IROKA repository was inspected at `911e4e0dd75d0f51d5f4200666064217c54f1793`. No deployable mobile HTTP API, OpenAPI contract, base URL or client authentication flow was identified. Remote IROKA is therefore proposed for explicit deferral; do not invent or integrate an endpoint.
+
+**A2 status remains OPEN.** The documentation review and register do not close owner approvals, target-device evidence, cryptographic selection, retention/legal review, CI evidence or public-repository secret/history review. Android implementation must not start until the owner records the required dispositions and explicitly accepts A2 closure.
