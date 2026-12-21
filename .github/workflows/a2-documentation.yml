@@ -43,11 +43,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run --rm \\
-            -v "$GITHUB_WORKSPACE:/repo" \\
-            ghcr.io/gitleaks/gitleaks:v8.24.2 \\
-            git --redact --report-format json \\
-            --report-path /repo/gitleaks-history-report.json \\
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.24.2 \
+            git --redact --report-format json \
+            --report-path /repo/gitleaks-history-report.json \
             --log-opts="--all" /repo
 
       - name: Validate policy, DEV matrix and relative links
