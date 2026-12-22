@@ -86,7 +86,7 @@ If OD-02 through OD-08 and OD-12 are accepted as deferred/off for v1, Android fo
 
 ## 4. A2 exit rule
 
-A2 remains **OPEN** until:
+The owner accepted A2 closure on 2026-12-22; the phase is **CLOSED**. The following criteria are retained as the closure basis:
 1. The owner records dispositions for OD-02 through OD-12 (approval, amendment or explicit deferral).
 2. The initial-release scope explicitly excludes every capability whose legal, device, service or cryptographic gate remains open.
 3. The family-policy contradictions and transition semantics in this register are incorporated into the normative specification.
@@ -95,7 +95,7 @@ A2 remains **OPEN** until:
 6. Public-repository full reachable-history secret scan is completed on the final documentation head; future public commits continue to use synthetic fixtures only.
 7. App-behavior checks DEV-01–DEV-14, Android unit/instrumentation tests, retention deletion tests and role/permission runtime checks are explicitly post-A2 implementation/release gates; they cannot be run before implementation and must not be represented as A2 pre-closure evidence.
 8. The final exact-SHA pull_request documentation CI run completes successfully, including full reachable-history secret scan and retained evidence artifact. This workflow is PR-only; no separate push-event run is required.
-9. The owner explicitly accepts A2 closure before Android implementation starts.
+9. SATISFIED: the owner explicitly accepted A2 closure on 2026-12-22. A3 implementation remains separately gated by explicit authorization.
 
 Documentation completion alone is not A2 acceptance. No Android source implementation, merge, release or deployment is authorized by this register.
 
@@ -114,4 +114,13 @@ The owner separately approved `minSdk 31 (Android 12)` on 2026-12-21 and, on 202
 - **CI and public repository hygiene:** pre-correction-head PR run [50986543528](https://github.com/akefadaka-git/aki-sentra/actions/runs/50986543528) passed on `486310806d255977b3e6606e31fbc6eab0cda289` with 37 checks and zero failures; artifact [17516793146](https://github.com/akefadaka-git/aki-sentra/actions/runs/50986543528/artifacts/17516793146) retains the validator output and empty Gitleaks report. The workflow is PR-only. Continue synthetic-fixture-only public-repo hygiene and re-scan material updates.
 - **Legal review:** not performed; recording, transcripts and other jurisdiction-sensitive capabilities remain excluded until qualified legal/consent review is completed.
 
-A2 remains **OPEN**. No Android implementation is authorized until these gates are closed or explicitly scoped out, evidence is attached, and the owner explicitly accepts A2 closure.
+A2 is **CLOSED** by explicit owner acceptance on 2026-12-22. Dependency/plugin compatibility remains a pre-build implementation gate; legal review, production-vault cryptography, recording/transcripts and remote IROKA remain deferred feature gates while those capabilities are excluded from v1. No Android implementation, merge, release or deployment is authorized by this closure.
+
+
+## 7. Owner A2 closure acceptance — 2026-12-22
+
+The owner explicitly instructed: “record the A2 closure decision.” This is recorded as acceptance of the AKI SENTRA A2 architecture, security, safety, privacy, Android platform and approved v1 scope baseline. A2 status is CLOSED effective 2026-12-22. Approved v1 exclusions and deferred-feature boundaries remain binding.
+
+The closure basis includes owner-approved minSdk 31, compileSdk 37 and initial targetSdk 36 (targetSdk 37 remains gated); API-37-capable AGP/Gradle/JDK/Build Tools compatibility envelope; captured no-code API 37 handset identity/fingerprint; approved v1 scope and retention; explicit deferral of remote IROKA, cloud sync/backup, recording/transcripts, passive full-content archive and production vault; PR-only exact-SHA documentation validation; and full reachable-history secret-scan evidence. Latest successful validation before this closure record: PR run 50987497033 on SHA 329e157ec4fd41905a87da0094f5ef194c438481, 39 checks passed, zero failures; artifact 17517751027 retains validator and Gitleaks reports.
+
+A2 closure permits progression out of A2 only. It does not authorize A3 Android implementation, Gradle/source changes, PR merge, release, production changes or deployment. Each requires separate explicit owner authorization. Verify exact Kotlin/Compose/KSP/Room and other dependency/plugin versions before the first build. DEV-01–DEV-14, Android unit/instrumentation tests, runtime permission/role tests and retention-deletion tests remain post-implementation/release gates. Vault cryptography, recording/legal review and remote IROKA contract verification remain deferred until those features are separately proposed for activation.

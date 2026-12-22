@@ -44,8 +44,8 @@ if PLAN.is_file():
     ]:
         require(token in plan, description)
     require("26 (Android 8.0)" not in plan, "obsolete minSdk 26 proposal is absent")
-    require(bool(re.search(r"A2 (?:status )?remains \*{0,2}OPEN\*{0,2}", plan, re.IGNORECASE)),
-            "A2 remains open (bold or plain Markdown accepted)")
+    require("A2 is CLOSED by explicit owner acceptance recorded 2026-12-22." in plan,
+            "SDK/device plan records explicit A2 closure decision")
 
 if REGISTER.is_file():
     reg = REGISTER.read_text(encoding="utf-8")
@@ -54,7 +54,7 @@ if REGISTER.is_file():
     require("SM-A165F" in reg and "Android 17" in reg, "owner register records confirmed device")
     require("ro.build.version.sdk" in reg and "A165FXXSCEZL2:user/release-keys" in reg,
             "owner register records ADB API/fingerprint evidence")
-    require("A2 remains **OPEN**" in reg, "owner register preserves A2 open state")
+    require("A2 status is CLOSED effective 2026-12-22." in reg, "owner register records explicit A2 closure decision")
     require("minSdk 26" not in reg, "obsolete minSdk 26 proposal is absent")
 
 if MATRIX.is_file():
@@ -64,6 +64,7 @@ if MATRIX.is_file():
     require("DEV-01–DEV-14" in matrix, "acceptance matrix tracks all 14 device tests")
     require("minSdk 31" in matrix and "API 37" in matrix and "PR-only" in matrix and "separate push-event run is not an acceptance requirement" in matrix,
             "acceptance matrix reflects approved minSdk and verified handset API")
+    require("A2 status: CLOSED — owner acceptance recorded 2026-12-22." in matrix, "acceptance matrix records explicit A2 closure decision")
 
 # Validate relative Markdown links in the three controlling documents.
 for path in (PLAN, REGISTER, MATRIX):
