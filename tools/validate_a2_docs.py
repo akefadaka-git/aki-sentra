@@ -60,7 +60,7 @@ if MATRIX.is_file():
     require("A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md" in matrix,
             "acceptance matrix links SDK/device plan")
     require("DEV-01–DEV-14" in matrix, "acceptance matrix tracks all 14 device tests")
-    require("minSdk 31" in matrix and "API 37" in matrix and "pull_request" in matrix and "no separate push-event run is required" in matrix,
+    require("minSdk 31" in matrix and "API 37" in matrix and "PR-only" in matrix and "separate push-event run is not an acceptance requirement" in matrix,
             "acceptance matrix reflects approved minSdk and verified handset API")
 
 # Validate relative Markdown links in the three controlling documents.
