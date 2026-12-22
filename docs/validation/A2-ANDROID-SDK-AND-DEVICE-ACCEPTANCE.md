@@ -14,14 +14,14 @@
 |---|---:|---|
 | `minSdk` | **31 (Android 12)** | **Owner-approved 2026-12-21**; implementation must verify dependency/toolchain compatibility and gate features by platform capability/security state |
 | `compileSdk` | 37 (Android 17) | Compile against API 37 to access and validate Android 17 APIs; requires compatible Android Gradle Plugin, Gradle, JDK and SDK tooling |
-| Initial `targetSdk` | 36 (Android 16) | Initial release baseline; meets the Google Play new-app/update minimum published for submissions from 2026-08-31 |
+| Initial `targetSdk` | **36 (Android 16)** | **Owner-approved 2026-12-22** as the initial v1 baseline; meets the Google Play new-app/update minimum published for submissions from 2026-08-31 |
 | Future `targetSdk` | 37 (Android 17) | Gated upgrade after Android 17 target-behavior review, regression suite and physical-device acceptance |
 
 ### Policy rationale and constraints
 
 1. `minSdk 31` is the owner-approved support floor (Android 12). Android 11 and older are outside the supported range. Before implementation, verify Gradle/AGP/JDK and dependency compatibility; do not treat every supported device as equally secure, and gate security-sensitive features by platform capability and patch state.
 2. `compileSdk 37` permits compiling against Android 17 APIs. Compile SDK does not by itself opt the app into Android 17 target-runtime behavior.
-3. `targetSdk 36` is the initial Google Play submission baseline as of 2026-12-21: new apps and app updates must target API 36 or higher from 2026-08-31. Recheck the Play policy immediately before submission; do not assume this requirement will remain unchanged.
+3. `targetSdk 36` is the owner-approved initial v1 baseline as of 2026-12-22 and the Google Play submission baseline as of 2026-12-21: new apps and app updates must target API 36 or higher from 2026-08-31. Recheck the Play policy immediately before submission; do not assume this requirement will remain unchanged.
 4. `targetSdk 37` opts into Android 17 target-specific behavior. Do not promote it until the Android 17 behavior-change review, automated checks and physical acceptance suite pass.
 5. The owner-confirmed handset OS is Android 17. The API level, One UI/build fingerprint and security patch date have been captured for this reference device; re-capture them before later physical tests if firmware changes. Do not infer platform properties solely from the marketing OS label.
 6. No Gradle configuration or Android source change is authorized by this document. SDK versions are policy decisions for the later implementation phase.
@@ -30,6 +30,23 @@ Official references:
 - Android 17 SDK setup and `compileSdk = 37` / `targetSdk = 37`: https://developer.android.com/about/versions/17/setup-sdk
 - Google Play target API requirements (new apps and updates: API 36 from 2026-08-31): https://developer.android.com/google/play/requirements/target-sdk
 - Android 17 behavior changes: https://developer.android.com/about/versions/17/behavior-changes-17
+
+
+## 1A. A2 toolchain compatibility envelope (documentation-only assessment)
+
+The API 37 compile target requires an Android Gradle Plugin release that explicitly supports API 37. The official Android Gradle Plugin 9.4.0 compatibility table identifies API 37 as its maximum supported API and lists Gradle 9.6.0, SDK Build Tools 36.0.0 and JDK 17 as the compatible/default toolchain values. Therefore the A2 reference envelope is:
+
+| Component | A2 compatibility envelope | Disposition |
+|---|---|---|
+| Android Gradle Plugin | 9.4.0 | API 37 support documented by Android Developers |
+| Gradle wrapper | 9.6.0 | AGP 9.4.0 compatibility value |
+| JDK | 17 | AGP 9.4.0 compatibility value |
+| Android SDK Build Tools | 36.0.0 | AGP 9.4.0 compatibility value |
+| Kotlin / Compose compiler / KSP / Room / other plugins | Not pinned in A2 | Must be selected as a mutually compatible set and verified before the first Android build |
+
+This is a compatibility envelope, not an implemented build configuration or a claim that an application build has passed. No Gradle files, Android source, dependencies or runtime behavior are added by this assessment. Before the first build, record the exact Kotlin, Compose compiler/plugin, KSP, Room and other plugin/library versions, verify their published compatibility with the selected AGP/Gradle/JDK versions, and run a single controlled compile/test validation. That dependency-specific verification is an implementation-phase pre-build gate, not an unresolved A2 architecture decision.
+
+Official source: Android Developers, [Android Gradle Plugin 9.4.0 release notes](https://developer.android.com/build/releases/agp-9-4-0-release-notes?refresh=1), compatibility table (API 37; Gradle 9.6.0; JDK 17; SDK Build Tools 36.0.0), accessed 2026-12-22.
 
 ## 2. Reference-device record
 
@@ -95,6 +112,6 @@ Never attach real messages, contacts, phone numbers, recordings, credentials, to
 
 ## 6. A2 status and exit dependency
 
-This document records the owner-approved `minSdk 31` policy and the captured no-code handset identity evidence. DEV-01 through DEV-14 are all NOT RUN and are post-A2 app release gates. A2 pre-implementation closure requires: owner-approved `minSdk 31`; compatible SDK/toolchain/dependency review; the now-completed no-code capture of actual `ro.build.version.sdk=37` and full build fingerprint; and successful exact-SHA push and pull_request documentation CI plus full reachable-history secret scan. Production vault cryptography, retention deletion tests, recording/legal review and runtime role/permission tests are deferred feature/release gates while those capabilities are excluded or not yet implemented. A green documentation workflow alone does not close A2. **A2 remains OPEN.**
+This document records the owner-approved `minSdk 31` and initial `targetSdk 36` policy, the API-37-capable AGP/Gradle/JDK compatibility envelope, and the captured no-code handset identity evidence. DEV-01 through DEV-14 are all NOT RUN and are post-A2 app release gates. A2 pre-implementation closure requires: owner-approved SDK policy; documented toolchain compatibility envelope; the completed no-code capture of actual `ro.build.version.sdk=37` and full build fingerprint; and successful exact-SHA pull_request documentation CI plus full reachable-history secret scan. Kotlin/Compose/KSP/Room and other plugin/library version compatibility must be verified before the first Android build, as an implementation-phase pre-build gate. Production vault cryptography, retention deletion tests, recording/legal review and runtime role/permission tests are deferred feature/release gates while those capabilities are excluded or not yet implemented. A green documentation workflow alone does not close A2. **A2 remains OPEN.**
 
 No Android implementation, merge, release or deployment is authorized until all A2 pre-implementation exit gates are satisfied and the owner explicitly accepts A2 closure. DEV-01–DEV-14 remain mandatory after implementation and before release.

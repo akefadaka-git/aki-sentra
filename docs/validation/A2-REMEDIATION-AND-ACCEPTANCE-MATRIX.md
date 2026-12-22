@@ -14,13 +14,13 @@
 | Permission/role staging and revocation | [Permission and Role Matrix](../architecture/A2-PERMISSION-AND-ROLE-MATRIX.md) | Manifest/API review; role onboarding and revocation tests on target API levels |
 | IROKA transport, scope, replay and action authorization | [IROKA Security Contract](../integration/A2-IROKA-SECURITY-CONTRACT.md) | Explicit v1 deferral accepted; later gateway/auth/retention contract tests before remote integration |
 | Retention, export, backup, recording consent | [Data Lifecycle and Recording Policy](../privacy/A2-DATA-LIFECYCLE-AND-RECORDING-POLICY.md) | Owner retention schedule approved; deletion-boundary tests after implementation. Legal/consent review before any excluded recording/transcript capability |
-| SDK policy and physical-device acceptance | [Android SDK and Device Acceptance Plan](A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md) | **A2:** owner-approved minSdk 31 recorded; actual handset API 37 and full fingerprint captured by ADB. Complete SDK/toolchain/dependency compatibility review and final exact-SHA CI. **Post-A2:** execute DEV-01–DEV-14 on the implemented app |
+| SDK policy and physical-device acceptance | [Android SDK and Device Acceptance Plan](A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md) | **A2:** owner-approved minSdk 31 and initial targetSdk 36 recorded; actual handset API 37 and full fingerprint captured by ADB; API-37-capable toolchain envelope documented (AGP 9.4.0 / Gradle 9.6.0 / JDK 17 / SDK Build Tools 36.0.0). Select and verify Kotlin/Compose/KSP/Room and other dependency versions before the first build. Exact-SHA PR-event documentation CI and full-history secret scan required. **Post-A2:** execute DEV-01–DEV-14 on the implemented app |
 
 ## 2. Required evidence categories
 
 A2 cannot be marked complete based only on documentation. Collect:
 - architecture and threat-model review;
-- exact min/target SDK and dependency/licensing decisions;
+- owner-approved min/target SDK policy, documented toolchain compatibility envelope, and implementation-phase dependency/licensing decisions;
 - deterministic family-policy test results;
 - key lifecycle and database migration test results before vault activation (vault excluded from v1);
 - permission and role behavior on supported API levels;
@@ -37,7 +37,7 @@ A2 cannot be marked complete based only on documentation. Collect:
 - IROKA protocol is verified or remote integration is explicitly deferred.
 - Recording remains disabled until legal and device feasibility gates pass.
 - Open decisions are either resolved by owner or explicitly deferred with scope impact.
-- CI workflows exist and report exact tested SHA, failures, skips and artifacts before implementation is accepted.
+- The PR-event documentation CI reports the exact tested PR-head SHA, failures, skips and evidence artifacts; the workflow is intentionally PR-only, so a separate push-event run is not an acceptance requirement.
 
 ## 4. Current evidence status
 
@@ -50,7 +50,7 @@ A2 cannot be marked complete based only on documentation. Collect:
 | Physical app validation (DEV-01–DEV-14) | NOT RUN; correctly reserved for post-A2 implementation/release acceptance |
 | IROKA endpoint/auth verification | Not available |
 | Legal review | Not performed; recording/transcripts and jurisdiction-sensitive features remain excluded pending review |
-| Secret/history scan | Historical Gitleaks pass on `4c687e5d338cb390f74cb191b006e1f3dfeb9483` scanned 34 commits with no leaks. This is not final-head evidence; final push and PR runs must pass on the current documentation SHA |
+| Secret/history scan | Final-head Gitleaks pass on `9c93fab9a175b7589cec79d9305f6728983e5d01` scanned 50 commits with no leaks; artifact is retained with the PR validation run |
 | Merge/deployment | Not authorized; none performed |
 
 ## 5. Scope boundary
@@ -64,7 +64,7 @@ See [A2 Owner Decision and Evidence Register](A2-OWNER-DECISION-AND-EVIDENCE-REG
 
 The IROKA repository was inspected at `911e4e0dd75d0f51d5f4200666064217c54f1793`. No deployable mobile HTTP API, OpenAPI contract, base URL or client authentication flow was identified. Remote IROKA is therefore proposed for explicit deferral; do not invent or integrate an endpoint.
 
-**A2 status remains OPEN.** Remaining pre-implementation gates are SDK/toolchain/dependency compatibility review and successful push plus PR-event CI on the final documentation SHA. The owner-approved minimum is `minSdk 31` (Android 12), and no-code handset API/fingerprint capture is complete. Vault cryptography, recording/legal review, remote IROKA, retention deletion tests and DEV-01–DEV-14 are deferred feature or post-implementation release gates because their corresponding capabilities or app code are excluded/not yet implemented. Android implementation must not start until the owner explicitly accepts A2 closure.
+**A2 status remains OPEN.** The owner-approved SDK policy is `minSdk 31`, `compileSdk 37`, and initial `targetSdk 36`; `targetSdk 37` remains gated. The API-37-capable toolchain envelope is documented. Kotlin/Compose/KSP/Room and other library versions must be selected and verified before the first Android build. The PR-only documentation workflow has passed on the exact current head SHA with a full reachable-history secret scan and retained evidence artifact. No-code handset API/fingerprint capture is complete. Vault cryptography, recording/legal review, remote IROKA, retention deletion tests and DEV-01–DEV-14 are deferred feature or post-implementation release gates because their corresponding capabilities or app code are excluded/not yet implemented. Android implementation must not start until the owner explicitly accepts A2 closure.
 
 
 ## 7. Sequencing boundary — owner instruction

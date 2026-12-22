@@ -31,6 +31,10 @@ if PLAN.is_file():
         ("37 (Android 17)", "compileSdk/API 37 is explicit"),
         ("targetSdk", "targetSdk policy present"),
         ("36 (Android 16)", "initial targetSdk/API 36 is explicit"),
+        ("Owner-approved 2026-12-22", "initial targetSdk 36 owner disposition is recorded"),
+        ("Android Gradle Plugin | 9.4.0", "API-37-capable AGP baseline is documented"),
+        ("Gradle wrapper | 9.6.0", "compatible Gradle baseline is documented"),
+        ("JDK | 17", "compatible JDK baseline is documented"),
         ("SM-A165F", "reference handset model is explicit"),
         ("ro.build.version.sdk=37", "actual handset API property is recorded"),
         ("samsung/a16nsxx/a16:17/CP2A.260605.016/A165FXXSCEZL2:user/release-keys", "full handset fingerprint is recorded"),
@@ -43,7 +47,7 @@ if PLAN.is_file():
 
 if REGISTER.is_file():
     reg = REGISTER.read_text(encoding="utf-8")
-    require("minSdk 31 (Android 12)" in reg and "compileSdk 37" in reg and "targetSdk 36" in reg,
+    require("minSdk 31 (Android 12)" in reg and "compileSdk 37" in reg and "targetSdk 36" in reg and "initial targetSdk 36 approved 2026-12-22" in reg,
             "owner register matches approved SDK policy")
     require("SM-A165F" in reg and "Android 17" in reg, "owner register records confirmed device")
     require("ro.build.version.sdk" in reg and "A165FXXSCEZL2:user/release-keys" in reg,
@@ -56,7 +60,7 @@ if MATRIX.is_file():
     require("A2-ANDROID-SDK-AND-DEVICE-ACCEPTANCE.md" in matrix,
             "acceptance matrix links SDK/device plan")
     require("DEV-01–DEV-14" in matrix, "acceptance matrix tracks all 14 device tests")
-    require("minSdk 31" in matrix and "API 37" in matrix,
+    require("minSdk 31" in matrix and "API 37" in matrix and "pull_request" in matrix and "no separate push-event run is required" in matrix,
             "acceptance matrix reflects approved minSdk and verified handset API")
 
 # Validate relative Markdown links in the three controlling documents.
