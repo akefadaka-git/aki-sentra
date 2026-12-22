@@ -50,7 +50,7 @@ A2 cannot be marked complete based only on documentation. Collect:
 | Physical app validation (DEV-01–DEV-14) | NOT RUN; correctly reserved for post-A2 implementation/release acceptance |
 | IROKA endpoint/auth verification | Not available |
 | Legal review | Not performed; recording/transcripts and jurisdiction-sensitive features remain excluded pending review |
-| Secret/history scan | Final-head Gitleaks pass on `9c93fab9a175b7589cec79d9305f6728983e5d01` scanned 50 commits with no leaks; artifact is retained with the PR validation run |
+| Secret/history scan | Final-head PR run [50986543528](https://github.com/akefadaka-git/aki-sentra/actions/runs/50986543528) passed on `486310806d255977b3e6606e31fbc6eab0cda289`; Gitleaks completed successfully and its retained report is empty (`[]`). Artifact [17516793146](https://github.com/akefadaka-git/aki-sentra/actions/runs/50986543528/artifacts/17516793146) includes the 37-check validator report and Gitleaks report. |
 | Merge/deployment | Not authorized; none performed |
 
 ## 5. Scope boundary

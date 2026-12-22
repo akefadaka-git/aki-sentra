@@ -35,6 +35,8 @@ if PLAN.is_file():
         ("Android Gradle Plugin | 9.4.0", "API-37-capable AGP baseline is documented"),
         ("Gradle wrapper | 9.6.0", "compatible Gradle baseline is documented"),
         ("JDK | 17", "compatible JDK baseline is documented"),
+        ("Android SDK Build Tools | 36.0.0", "compatible Android SDK Build Tools baseline is documented"),
+        ("Kotlin / Compose compiler / KSP / Room / other plugins", "dependency/plugin versions remain an explicit pre-build compatibility gate"),
         ("SM-A165F", "reference handset model is explicit"),
         ("ro.build.version.sdk=37", "actual handset API property is recorded"),
         ("samsung/a16nsxx/a16:17/CP2A.260605.016/A165FXXSCEZL2:user/release-keys", "full handset fingerprint is recorded"),
