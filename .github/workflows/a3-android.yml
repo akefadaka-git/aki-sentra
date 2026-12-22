@@ -34,9 +34,11 @@ jobs:
         shell: bash
         run: |
           set -eu
+          set +o pipefail
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses
+          set -o pipefail
           "$SDKMANAGER" \
             "platform-tools" \
             "emulator" \
