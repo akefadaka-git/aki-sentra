@@ -26,6 +26,25 @@ data class CapabilityAccess(
             permissionState == PermissionState.GRANTED
 }
 
+enum class AndroidRole {
+    DEFAULT_DIALER,
+    DEFAULT_SMS,
+    CALL_SCREENING
+}
+
+enum class RoleState {
+    HELD,
+    AVAILABLE_NOT_HELD,
+    UNAVAILABLE,
+    UNSUPPORTED
+}
+
+data class RoleAccess(
+    val role: AndroidRole,
+    val state: RoleState,
+    val requestSupported: Boolean
+)
+
 object CapabilityPolicy {
     fun mayExecute(access: CapabilityAccess): Boolean = access.isAvailable
 
@@ -36,4 +55,7 @@ object CapabilityPolicy {
         access.permissionState == PermissionState.PERMANENTLY_DENIED
 
     fun mayRequestAtFirstLaunch(capability: Capability): Boolean = false
+
+    fun mayOfferRoleRequest(access: RoleAccess): Boolean =
+        access.requestSupported && access.state == RoleState.AVAILABLE_NOT_HELD
 }

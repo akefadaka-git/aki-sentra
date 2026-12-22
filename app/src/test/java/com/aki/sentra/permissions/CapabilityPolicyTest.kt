@@ -45,4 +45,18 @@ class CapabilityPolicyTest {
             CapabilityAccess(Capability.EXACT_ALARM, PermissionState.UNAVAILABLE)
         ))
     }
+
+    @Test fun incompleteAndroidRolesCannotBeRequested() {
+        AndroidRole.entries.forEach { role ->
+            val access = RoleAccess(role, RoleState.UNSUPPORTED, requestSupported = false)
+            assertFalse(CapabilityPolicy.mayOfferRoleRequest(access))
+        }
+    }
+
+    @Test fun roleRequestRequiresSupportedIntegrationAndAvailableUnheldRole() {
+        val access = RoleAccess(AndroidRole.DEFAULT_DIALER, RoleState.AVAILABLE_NOT_HELD, requestSupported = true)
+        assertTrue(CapabilityPolicy.mayOfferRoleRequest(access))
+        assertFalse(CapabilityPolicy.mayOfferRoleRequest(access.copy(requestSupported = false)))
+        assertFalse(CapabilityPolicy.mayOfferRoleRequest(access.copy(state = RoleState.HELD)))
+    }
 }
