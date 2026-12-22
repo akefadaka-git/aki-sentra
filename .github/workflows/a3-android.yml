@@ -33,7 +33,7 @@ jobs:
       - name: Preinstall and verify Android SDK and emulator packages
         shell: bash
         run: |
-          set -euo pipefail
+          set -eu
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses
