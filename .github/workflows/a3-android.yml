@@ -1,7 +1,7 @@
 name: A3 Android foundation
 
 on:
-  pull_request:
+  push:
     branches: [feat/a3-android-foundation]
   workflow_dispatch:
 
