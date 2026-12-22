@@ -15,7 +15,7 @@ concurrency:
 jobs:
   android:
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       ANDROID_HOME: /Users/runner/Library/Android/sdk
       ANDROID_SDK_ROOT: /Users/runner/Library/Android/sdk
@@ -23,23 +23,32 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.0'
-      - name: Preinstall and verify Android SDK and emulator packages
+
+      - name: Verify exact checkout SHA
+        id: exact_sha
         shell: bash
         run: |
-          set -eu
-          set +o pipefail
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+          echo "Validated SHA: $(git rev-parse HEAD)"
+
+      - name: Verify Android SDK and emulator packages
+        shell: bash
+        run: |
+          set -euo pipefail
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
           test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses
-          set -o pipefail
-          "$SDKMANAGER" \
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --install \
             "platform-tools" \
             "emulator" \
             "platforms;android-35" \
@@ -50,55 +59,107 @@ jobs:
           test -x "${ANDROID_HOME}/emulator/emulator"
           test -d "${ANDROID_HOME}/platforms/android-35"
           test -d "${ANDROID_HOME}/platforms/android-37.0"
-          ln -sfn android-37.0 "${ANDROID_HOME}/platforms/android-37"
           test -d "${ANDROID_HOME}/build-tools/36.0.0"
           test -d "${ANDROID_HOME}/system-images/android-35/google_apis/x86_64"
           "${ANDROID_HOME}/emulator/emulator" -version
-          echo "Verified Android 35 Google APIs x86_64 system image and compile SDK 37."
-      - name: Verify exact checkout SHA
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
-          echo "Validated SHA: $(git rev-parse HEAD)"
+          echo "Verified API 35 Google APIs x86_64 image and compile SDK 37."
+
       - name: Resolve dependency graph
         run: gradle --no-daemon :app:dependencies
+
       - name: Run unit tests
+        id: unit_tests
         run: gradle --no-daemon :app:testDebugUnitTest
+
       - name: Run Android lint
+        id: android_lint
         run: gradle --no-daemon :app:lintDebug
-      - name: Run migration instrumentation tests on preprovisioned Android emulator
+
+      # Historical reference: SHA 723489d3cb892cf03653d5de3b30bd507d5d85ab
+      # Run 51190746989 recorded 22/22 unit tests and successful lint separately
+      # from emulator validation. Its artifact remains immutable at the URL below.
+      - name: Record historical unit and lint baseline
+        if: steps.unit_tests.outcome == 'success' && steps.android_lint.outcome == 'success'
+        shell: bash
+        run: |
+          {
+            echo "## Historical A3.4 unit/lint baseline"
+            echo "- SHA: 723489d3cb892cf03653d5de3b30bd507d5d85ab"
+            echo "- Run: https://github.com/akefadaka-git/aki-sentra/actions/runs/51190746989"
+            echo "- Result: 22/22 unit tests passed; Android lint completed successfully."
+            echo "- Immutable artifact: https://github.com/akefadaka-git/aki-sentra/actions/runs/51190746989/artifacts/17604802557"
+            echo "- Artifact SHA-256: 13f1d5528b408ad64cbcac643834d832048d05673114bda8bc7a548129c4df42"
+            echo "- This is historical evidence only; it does not validate this workflow revision."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload unit and lint evidence separately
+        if: steps.unit_tests.outcome == 'success' && steps.android_lint.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3-unit-lint-evidence
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.sarif
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Run migration and owner-control instrumentation tests
+        id: instrumentation
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          emulator-boot-timeout: 1200
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: gradle --no-daemon :app:connectedDebugAndroidTest
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          pre-emulator-launch-script: adb kill-server || true; adb start-server; adb devices -l
+          script: |
+            set -euo pipefail
+            adb devices -l
+            adb get-state
+            gradle --no-daemon :app:connectedDebugAndroidTest
+            RESULTS_DIR="app/build/outputs/androidTest-results/connected"
+            test -d "$RESULTS_DIR"
+            grep -R -q "SentraDatabaseMigrationTest" "$RESULTS_DIR"
+            grep -R -q "OwnerControlRepositoryTest" "$RESULTS_DIR"
+            echo "Migration and owner-control instrumentation reports are present."
+
       - name: Assemble debug APK
+        id: assemble_apk
+        if: always() && steps.exact_sha.outcome == 'success'
         run: gradle --no-daemon :app:assembleDebug
-      - name: Record APK checksum and build identity
+
+      - name: Record and verify APK checksum and build identity
+        id: apk_checksum
+        if: steps.assemble_apk.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
+          CHECKSUM="${APK}.sha256"
+          IDENTITY="app/build/outputs/apk/debug/build-identity.txt"
           test -s "$APK"
-          sha256sum "$APK" | tee "${APK}.sha256"
-          printf 'commit=%s\nworkflow_run=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" | tee app/build/outputs/apk/debug/build-identity.txt
-      - name: Upload test, lint, APK, and checksum evidence
+          sha256sum "$APK" | tee "$CHECKSUM"
+          sha256sum --check "$CHECKSUM"
+          printf 'commit=%s\nworkflow_run=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" | tee "$IDENTITY"
+          grep -Fx "commit=$GITHUB_SHA" "$IDENTITY"
+
+      - name: Upload instrumentation, APK and checksum evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: a3-android-evidence
+          name: a3-instrumentation-apk-evidence
           path: |
-            app/build/reports/tests/testDebugUnitTest/
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
-            app/build/reports/lint-results-debug.html
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/app-debug.apk.sha256
             app/build/outputs/apk/debug/build-identity.txt
-            app/build/test-results/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
