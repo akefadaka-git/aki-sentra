@@ -15,7 +15,7 @@ concurrency:
 jobs:
   android:
     runs-on: macos-15-intel
-    timeout-minutes: 35
+    timeout-minutes: 60
     env:
       ANDROID_HOME: /Users/runner/Library/Android/sdk
       ANDROID_SDK_ROOT: /Users/runner/Library/Android/sdk
@@ -30,16 +30,31 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.0'
-      - name: Install required Android SDK packages
+      - name: Preinstall and verify Android SDK and emulator packages
+        shell: bash
         run: |
+          set -euo pipefail
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
-          test -d "${ANDROID_HOME}/platforms/android-37.0"
-          ln -sfn android-37.0 "${ANDROID_HOME}/platforms/android-37"
+          "$SDKMANAGER" \
+            "platform-tools" \
+            "emulator" \
+            "platforms;android-35" \
+            "platforms;android-37" \
+            "build-tools;36.0.0" \
+            "system-images;android-35;google_apis;x86_64"
+          test -x "${ANDROID_HOME}/platform-tools/adb"
+          test -x "${ANDROID_HOME}/emulator/emulator"
+          test -d "${ANDROID_HOME}/platforms/android-35"
+          test -d "${ANDROID_HOME}/platforms/android-37"
+          test -d "${ANDROID_HOME}/build-tools/36.0.0"
+          test -d "${ANDROID_HOME}/system-images/android-35/google_apis/x86_64"
+          "${ANDROID_HOME}/emulator/emulator" -version
+          echo "Verified Android 35 Google APIs x86_64 system image and compile SDK 37."
       - name: Verify exact checkout SHA
         run: |
+          set -euo pipefail
           test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
           echo "Validated SHA: $(git rev-parse HEAD)"
       - name: Resolve dependency graph
@@ -48,7 +63,7 @@ jobs:
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Run Android lint
         run: gradle --no-daemon :app:lintDebug
-      - name: Run migration instrumentation tests on Android emulator
+      - name: Run migration instrumentation tests on preprovisioned Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -56,12 +71,19 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: gradle --no-daemon :app:connectedDebugAndroidTest
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
-      - name: Record APK checksum
-        run: sha256sum app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload test and APK evidence
+      - name: Record APK checksum and build identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          sha256sum "$APK" | tee "${APK}.sha256"
+          printf 'commit=%s\nworkflow_run=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" | tee app/build/outputs/apk/debug/build-identity.txt
+      - name: Upload test, lint, APK, and checksum evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -69,8 +91,11 @@ jobs:
           path: |
             app/build/reports/tests/testDebugUnitTest/
             app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
             app/build/reports/lint-results-debug.html
             app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/app-debug.apk.sha256
+            app/build/outputs/apk/debug/build-identity.txt
             app/build/test-results/
           if-no-files-found: warn
           retention-days: 14
