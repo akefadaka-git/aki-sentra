@@ -1,0 +1,54 @@
+name: A3 Android foundation
+
+on:
+  push:
+    branches: [feat/a3-android-foundation]
+  pull_request:
+    branches: [feat/a3-android-foundation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a3-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+      - uses: android-actions/setup-android@v3
+      - name: Verify exact checkout SHA
+        run: |
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+          echo "Validated SHA: $(git rev-parse HEAD)"
+      - name: Run unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Run Android lint
+        run: gradle --no-daemon :app:lintDebug
+      - name: Assemble debug APK
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Upload test and APK evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3-android-evidence
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.html
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14
