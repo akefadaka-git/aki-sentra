@@ -35,7 +35,9 @@ jobs:
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          "$SDKMANAGER" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+          test -d "${ANDROID_HOME}/platforms/android-37.0"
+          ln -sfn android-37.0 "${ANDROID_HOME}/platforms/android-37"
       - name: Verify exact checkout SHA
         run: |
           test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
