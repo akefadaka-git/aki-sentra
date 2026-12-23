@@ -77,6 +77,19 @@ jobs:
         id: dependencies
         run: gradle --no-daemon :app:dependencies
 
+      - name: Clear prior verification outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf \
+            app/build/reports/tests/testDebugUnitTest \
+            app/build/test-results/testDebugUnitTest \
+            app/build/reports/lint-results-debug.html \
+            app/build/reports/lint-results-debug.sarif \
+            app/build/reports/androidTests/connected \
+            app/build/outputs/androidTest-results/connected \
+            app/build/outputs/apk/debug
+
       - name: Run unit tests
         id: unit_tests
         run: gradle --no-daemon :app:testDebugUnitTest
