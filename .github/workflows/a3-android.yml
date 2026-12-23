@@ -47,7 +47,16 @@ jobs:
           set -euo pipefail
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
           test -x "$SDKMANAGER"
+
+          # sdkmanager exits successfully after accepting licenses; the producer
+          # (yes) can receive SIGPIPE once sdkmanager closes stdin. Capture the
+          # consumer's status without letting pipefail misclassify that SIGPIPE.
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
+
           "$SDKMANAGER" --install \
             "platform-tools" \
             "emulator" \
@@ -65,6 +74,7 @@ jobs:
           echo "Verified API 35 Google APIs x86_64 image and compile SDK 37."
 
       - name: Resolve dependency graph
+        id: dependencies
         run: gradle --no-daemon :app:dependencies
 
       - name: Run unit tests
@@ -75,25 +85,22 @@ jobs:
         id: android_lint
         run: gradle --no-daemon :app:lintDebug
 
-      # Historical reference: SHA 723489d3cb892cf03653d5de3b30bd507d5d85ab
-      # Run 51190746989 recorded 22/22 unit tests and successful lint separately
-      # from emulator validation. Its artifact remains immutable at the URL below.
-      - name: Record historical unit and lint baseline
-        if: steps.unit_tests.outcome == 'success' && steps.android_lint.outcome == 'success'
+      - name: Record unit and lint outcomes
+        if: always()
         shell: bash
         run: |
           {
-            echo "## Historical A3.4 unit/lint baseline"
-            echo "- SHA: 723489d3cb892cf03653d5de3b30bd507d5d85ab"
-            echo "- Run: https://github.com/akefadaka-git/aki-sentra/actions/runs/51190746989"
-            echo "- Result: 22/22 unit tests passed; Android lint completed successfully."
-            echo "- Immutable artifact: https://github.com/akefadaka-git/aki-sentra/actions/runs/51190746989/artifacts/17604802557"
-            echo "- Artifact SHA-256: 13f1d5528b408ad64cbcac643834d832048d05673114bda8bc7a548129c4df42"
-            echo "- This is historical evidence only; it does not validate this workflow revision."
+            echo "## A3.4 unit and lint results for this exact SHA"
+            echo "- SHA: $GITHUB_SHA"
+            echo "- Unit tests: ${{ steps.unit_tests.outcome }}"
+            echo "- Android lint: ${{ steps.android_lint.outcome }}"
+            echo "- Historical reference: SHA 723489d3cb892cf03653d5de3b30bd507d5d85ab, run 51190746989 (22/22 unit tests; lint passed)."
+            echo "- Historical artifact: https://github.com/akefadaka-git/aki-sentra/actions/runs/51190746989/artifacts/17604802557"
+            echo "- Historical evidence is not a substitute for this run's results."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload unit and lint evidence separately
-        if: steps.unit_tests.outcome == 'success' && steps.android_lint.outcome == 'success'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: a3-unit-lint-evidence
@@ -102,10 +109,10 @@ jobs:
             app/build/test-results/testDebugUnitTest/
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.sarif
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
 
-      - name: Run migration and owner-control instrumentation tests
+      - name: Run Android instrumentation suite
         id: instrumentation
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -124,31 +131,80 @@ jobs:
             adb devices -l
             adb get-state
             gradle --no-daemon :app:connectedDebugAndroidTest
-            RESULTS_DIR="app/build/outputs/androidTest-results/connected"
-            test -d "$RESULTS_DIR"
-            grep -R -q "SentraDatabaseMigrationTest" "$RESULTS_DIR"
-            grep -R -q "OwnerControlRepositoryTest" "$RESULTS_DIR"
-            echo "Migration and owner-control instrumentation reports are present."
+
+      - name: Verify migration instrumentation report
+        id: migration_report
+        if: always() && steps.instrumentation.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESULTS_DIR="app/build/outputs/androidTest-results/connected"
+          test -d "$RESULTS_DIR"
+          grep -R -q "SentraDatabaseMigrationTest" "$RESULTS_DIR"
+          echo "Migration instrumentation report verified."
+
+      - name: Record migration report status
+        if: always()
+        shell: bash
+        run: |
+          echo "- Migration instrumentation report: ${{ steps.migration_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify owner-control instrumentation report
+        id: owner_control_report
+        if: always() && steps.instrumentation.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESULTS_DIR="app/build/outputs/androidTest-results/connected"
+          test -d "$RESULTS_DIR"
+          grep -R -q "OwnerControlRepositoryTest" "$RESULTS_DIR"
+          echo "Owner-control instrumentation report verified."
+
+      - name: Record owner-control report status
+        if: always()
+        shell: bash
+        run: |
+          echo "- Owner-control instrumentation report: ${{ steps.owner_control_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Assemble debug APK
         id: assemble_apk
         if: always() && steps.exact_sha.outcome == 'success'
         run: gradle --no-daemon :app:assembleDebug
 
-      - name: Record and verify APK checksum and build identity
+      - name: Generate and verify APK checksum
         id: apk_checksum
-        if: steps.assemble_apk.outcome == 'success'
+        if: always() && steps.assemble_apk.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           CHECKSUM="${APK}.sha256"
-          IDENTITY="app/build/outputs/apk/debug/build-identity.txt"
           test -s "$APK"
           sha256sum "$APK" | tee "$CHECKSUM"
           sha256sum --check "$CHECKSUM"
+
+      - name: Record APK checksum status
+        if: always()
+        shell: bash
+        run: |
+          echo "- APK checksum generation and verification: ${{ steps.apk_checksum.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Generate and verify build identity
+        id: build_identity
+        if: always() && steps.assemble_apk.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          IDENTITY="app/build/outputs/apk/debug/build-identity.txt"
           printf 'commit=%s\nworkflow_run=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" | tee "$IDENTITY"
           grep -Fx "commit=$GITHUB_SHA" "$IDENTITY"
+          grep -Fx "workflow_run=$GITHUB_RUN_ID" "$IDENTITY"
+
+      - name: Record build identity status
+        if: always()
+        shell: bash
+        run: |
+          echo "- Build identity generation and verification: ${{ steps.build_identity.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload instrumentation, APK and checksum evidence
         if: always()
