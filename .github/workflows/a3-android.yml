@@ -90,12 +90,11 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## A3.4 unit and lint results for this exact SHA"
+            echo "## A3 unit and lint results for this exact SHA"
             echo "- SHA: $GITHUB_SHA"
             echo "- Unit tests: ${{ steps.unit_tests.outcome }}"
             echo "- Android lint: ${{ steps.android_lint.outcome }}"
-            echo "- Historical reference: SHA 723489d3cb892cf03653d5de3b30bd507d5d85ab, run 51190746989 (22/22 unit tests; lint passed)."
-            echo "- Historical artifact: https://github.com/akefadaka-git/aki-sentra/actions/runs/51190746989/artifacts/17604802557"
+            echo "- A3.4 historical reference: SHA 723489d3cb892cf03653d5de3b30bd507d5d85ab, run 51190746989 (22/22 unit tests; lint passed)."
             echo "- Historical evidence is not a substitute for this run's results."
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -160,11 +159,23 @@ jobs:
           grep -R -q "OwnerControlRepositoryTest" "$RESULTS_DIR"
           echo "Owner-control instrumentation report verified."
 
-      - name: Record owner-control report status
+      - name: Verify retention deletion instrumentation report
+        id: retention_report
+        if: always() && steps.instrumentation.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESULTS_DIR="app/build/outputs/androidTest-results/connected"
+          test -d "$RESULTS_DIR"
+          grep -R -q "RetentionDeletionTest" "$RESULTS_DIR"
+          echo "Retention deletion instrumentation report verified."
+
+      - name: Record instrumentation report status
         if: always()
         shell: bash
         run: |
           echo "- Owner-control instrumentation report: ${{ steps.owner_control_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Retention deletion instrumentation report: ${{ steps.retention_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Assemble debug APK
         id: assemble_apk
@@ -218,4 +229,67 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk.sha256
             app/build/outputs/apk/debug/build-identity.txt
           if-no-files-found: warn
+          retention-days: 30
+
+  security-assurance:
+    name: Full-history secret scan
+    needs: android
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact validated head and complete reachable history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Initialize secret scan report
+        run: printf '[]\n' > gitleaks-history-report.json
+
+      - name: Scan complete reachable Git history
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.24.2 \
+            git --redact --report-format json \
+            --report-path /repo/gitleaks-history-report.json \
+            --log-opts="--all" /repo
+
+      - name: Verify scan report is empty
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("gitleaks-history-report.json").read_text())
+          if report:
+              raise SystemExit(f"Gitleaks findings: {len(report)}")
+          print("Gitleaks report is empty.")
+          PY
+
+      - name: Record security assurance result
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## A3 full-history secret scan"
+            echo "- Exact SHA: $GITHUB_SHA"
+            echo "- Android job result: ${{ needs.android.result }}"
+            echo "- Scanner: Gitleaks v8.24.2"
+            echo "- Scope: complete reachable Git history (--all)"
+            echo "- Report: gitleaks-history-report.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload independent security evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3-security-assurance
+          path: gitleaks-history-report.json
+          if-no-files-found: error
           retention-days: 30

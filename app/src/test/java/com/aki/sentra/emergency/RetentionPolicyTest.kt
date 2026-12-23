@@ -25,4 +25,9 @@ class RetentionPolicyTest {
         assertTrue(RetentionPolicy.shouldRetain(start, start + duration - 1, duration))
         assertFalse(RetentionPolicy.shouldRetain(start, start + duration, duration))
     }
+
+    @Test fun retentionDoesNotOverflowNearMaximumTimestamp() {
+        assertTrue(RetentionPolicy.shouldRetain(Long.MAX_VALUE - 10, Long.MAX_VALUE - 1, 100))
+        assertFalse(RetentionPolicy.shouldRetain(Long.MAX_VALUE - 10, Long.MAX_VALUE, 100))
+    }
 }

@@ -38,7 +38,9 @@ object EmergencyPolicy {
         return when (event.state) {
             EmergencyState.ACTIVE -> true
             EmergencyState.RESOLVED, EmergencyState.DISMISSED ->
-                event.closedAtEpochMillis?.let { nowEpochMillis < it + RESOLVED_RETENTION_MILLIS } ?: false
+                event.closedAtEpochMillis?.let {
+                    RetentionPolicy.shouldRetain(it, nowEpochMillis, RESOLVED_RETENTION_MILLIS)
+                } ?: false
         }
     }
 
