@@ -51,8 +51,10 @@ class EmergencyEventHandlerTest {
         override fun observeAll(): kotlinx.coroutines.flow.Flow<List<EmergencyEventEntity>> =
             kotlinx.coroutines.flow.emptyFlow()
         override suspend fun findById(id: String): EmergencyEventEntity? = null
+        override suspend fun countAttemptsForEvent(eventId: String): Int = 0
         override suspend fun update(event: EmergencyEventEntity) = Unit
         override suspend fun deleteClosedBefore(cutoff: Long): Int = 0
+        override suspend fun deleteAttemptsForClosedBefore(cutoff: Long): Int = 0
         override suspend fun deleteNotificationAttemptsBefore(cutoff: Long): Int = 0
     }
 }
