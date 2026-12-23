@@ -1,0 +1,70 @@
+name: A2 Documentation Validation
+
+run-name: A2 validation · PR #${{ github.event.pull_request.number }} · ${{ github.event.pull_request.head.sha }}
+
+on:
+  pull_request:
+    branches:
+      - docs/a1-a2-architecture-baseline
+    types:
+      - opened
+      - synchronize
+      - reopened
+    paths:
+      - "docs/**"
+      - "tools/validate_a2_docs.py"
+      - ".github/workflows/a2-documentation.yml"
+
+permissions:
+  contents: read
+
+# One concurrency lane per PR: a newer head supersedes an older validation.
+concurrency:
+  group: a2-doc-validation-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  documentation:
+    name: Validate A2 policy and acceptance documents
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact pull-request head and complete reachable history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Initialize security scan evidence
+        run: printf '[]\n' > gitleaks-history-report.json
+
+      - name: Scan complete reachable Git history for secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.24.2 \
+            git --redact --report-format json \
+            --report-path /repo/gitleaks-history-report.json \
+            --log-opts="--all" /repo
+
+      - name: Validate policy, DEV matrix and relative links
+        shell: bash
+        env:
+          GITHUB_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          python3 tools/validate_a2_docs.py
+
+      - name: Upload exact-SHA validation and security evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a2-documentation-validation-${{ github.event.pull_request.head.sha }}
+          path: |
+            a2-documentation-validation.txt
+            gitleaks-history-report.json
+          if-no-files-found: warn
+          retention-days: 30
