@@ -47,11 +47,16 @@ jobs:
           set -euo pipefail
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
           test -x "$SDKMANAGER"
+
+          # sdkmanager exits successfully after accepting licenses; the producer
+          # (yes) can receive SIGPIPE once sdkmanager closes stdin. Capture the
+          # consumer's status without letting pipefail misclassify that SIGPIPE.
           set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
           LICENSE_STATUS=${PIPESTATUS[1]}
           set -o pipefail
           test "$LICENSE_STATUS" -eq 0
+
           "$SDKMANAGER" --install \
             "platform-tools" \
             "emulator" \
@@ -102,6 +107,7 @@ jobs:
             echo "- SHA: $GITHUB_SHA"
             echo "- Unit tests: ${{ steps.unit_tests.outcome }}"
             echo "- Android lint: ${{ steps.android_lint.outcome }}"
+            echo "- A3.5 baseline: SHA 726e544dcc7b8e997ae6b7b61b629216551798bf (23 unit tests; lint passed)."
             echo "- Historical evidence is not a substitute for this run's results."
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -138,8 +144,8 @@ jobs:
             adb get-state
             gradle --no-daemon :app:connectedDebugAndroidTest
 
-      - name: Verify instrumentation report
-        id: instrumentation_report
+      - name: Verify migration instrumentation report
+        id: migration_report
         if: always() && steps.instrumentation.outcome == 'success'
         shell: bash
         run: |
@@ -147,7 +153,33 @@ jobs:
           RESULTS_DIR="app/build/outputs/androidTest-results/connected"
           test -d "$RESULTS_DIR"
           grep -R -q "SentraDatabaseMigrationTest" "$RESULTS_DIR"
+          echo "Migration instrumentation report verified."
+
+      - name: Record migration report status
+        if: always()
+        shell: bash
+        run: |
+          echo "- Migration instrumentation report: ${{ steps.migration_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify owner-control instrumentation report
+        id: owner_control_report
+        if: always() && steps.instrumentation.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESULTS_DIR="app/build/outputs/androidTest-results/connected"
+          test -d "$RESULTS_DIR"
           grep -R -q "OwnerControlRepositoryTest" "$RESULTS_DIR"
+          echo "Owner-control instrumentation report verified."
+
+      - name: Verify retention deletion instrumentation report
+        id: retention_report
+        if: always() && steps.instrumentation.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESULTS_DIR="app/build/outputs/androidTest-results/connected"
+          test -d "$RESULTS_DIR"
           grep -R -q "RetentionDeletionTest" "$RESULTS_DIR"
           grep -R -q "RetentionWorkTest" "$RESULTS_DIR"
           python3 - <<'PY'
@@ -162,6 +194,14 @@ jobs:
               raise SystemExit(f"Instrumentation report invalid: tests={tests}, failures={failures}, skipped={skipped}")
           print(f"Instrumentation report verified: {tests} tests, 0 failures, 0 skipped.")
           PY
+          echo "Retention deletion instrumentation report verified."
+
+      - name: Record instrumentation report status
+        if: always()
+        shell: bash
+        run: |
+          echo "- Owner-control instrumentation report: ${{ steps.owner_control_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Retention deletion instrumentation report: ${{ steps.retention_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Assemble debug APK
         id: assemble_apk
@@ -180,6 +220,12 @@ jobs:
           sha256sum "$APK" | tee "$CHECKSUM"
           sha256sum --check "$CHECKSUM"
 
+      - name: Record APK checksum status
+        if: always()
+        shell: bash
+        run: |
+          echo "- APK checksum generation and verification: ${{ steps.apk_checksum.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Generate and verify build identity
         id: build_identity
         if: always() && steps.assemble_apk.outcome == 'success'
@@ -190,6 +236,12 @@ jobs:
           printf 'commit=%s\nworkflow_run=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" | tee "$IDENTITY"
           grep -Fx "commit=$GITHUB_SHA" "$IDENTITY"
           grep -Fx "workflow_run=$GITHUB_RUN_ID" "$IDENTITY"
+
+      - name: Record build identity status
+        if: always()
+        shell: bash
+        run: |
+          echo "- Build identity generation and verification: ${{ steps.build_identity.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload instrumentation, APK and checksum evidence
         if: always()
