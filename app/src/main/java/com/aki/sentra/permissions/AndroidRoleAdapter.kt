@@ -3,7 +3,6 @@ package com.aki.sentra.permissions
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 
 /**
  * Queries actual Android role state. Role requests stay disabled until the corresponding
@@ -11,9 +10,6 @@ import android.os.Build
  */
 class AndroidRoleAdapter(private val context: Context) {
     fun readState(role: AndroidRole): RoleAccess {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            return RoleAccess(role, RoleState.UNAVAILABLE, requestSupported = false)
-        }
         val manager = context.getSystemService(RoleManager::class.java)
             ?: return RoleAccess(role, RoleState.UNAVAILABLE, requestSupported = false)
         val roleName = roleName(role)
