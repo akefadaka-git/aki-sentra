@@ -1,7 +1,6 @@
 package com.aki.sentra.retention
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.ListenableWorker
@@ -9,7 +8,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.aki.sentra.data.EmergencyEventEntity
-import com.aki.sentra.data.SentraDatabase
+import com.aki.sentra.data.SentraDatabaseProvider
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -23,28 +22,25 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RetentionWorkTest {
     private lateinit var context: Context
-    private lateinit var database: SentraDatabase
+    private val database get() = SentraDatabaseProvider.get(context)
 
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        context.deleteDatabase(RETENTION_DATABASE_NAME)
-        database = Room.databaseBuilder(
-            context,
-            SentraDatabase::class.java,
-            RETENTION_DATABASE_NAME
-        ).addMigrations(SentraDatabase.MIGRATION_1_2).build()
+        WorkManager.getInstance(context).cancelAllWork().result.get(30, TimeUnit.SECONDS)
+        SentraDatabaseProvider.closeForTests()
+        context.deleteDatabase(SentraDatabaseProvider.DATABASE_NAME)
     }
 
     @After
     fun tearDown() {
-        database.close()
-        WorkManager.getInstance(context).cancelAllWork()
-        context.deleteDatabase(RETENTION_DATABASE_NAME)
+        WorkManager.getInstance(context).cancelAllWork().result.get(30, TimeUnit.SECONDS)
+        SentraDatabaseProvider.closeForTests()
+        context.deleteDatabase(SentraDatabaseProvider.DATABASE_NAME)
     }
 
     @Test
-    fun workerPurgesExpiredTerminalEventsAndPreservesActiveEvents() = runBlocking {
+    fun workerPurgesExpiredTerminalEventsFromSharedApplicationDatabaseAndPreservesActiveEvents() = runBlocking {
         val now = System.currentTimeMillis()
         val expired = now - TimeUnit.DAYS.toMillis(91)
         val dao = database.emergencyEventDao()
@@ -60,11 +56,11 @@ class RetentionWorkTest {
 
     @Test
     fun schedulerKeepsOneUniquePeriodicWorkAcrossRepeatedStartupReconciliation() {
-        RetentionScheduler.ensureScheduled(context)
-        RetentionScheduler.ensureScheduled(context)
+        RetentionScheduler.ensureScheduled(context).result.get(30, TimeUnit.SECONDS)
+        RetentionScheduler.ensureScheduled(context).result.get(30, TimeUnit.SECONDS)
 
         val infos = WorkManager.getInstance(context)
-            .getWorkInfosForUniqueWork(RETENTION_WORK_NAME).get()
+            .getWorkInfosForUniqueWork(RETENTION_WORK_NAME).get(30, TimeUnit.SECONDS)
         assertEquals(1, infos.size)
         assertEquals(WorkInfo.State.ENQUEUED, infos.single().state)
     }

@@ -63,13 +63,13 @@ jobs:
             "platforms;android-35" \
             "platforms;android-37.0" \
             "build-tools;36.0.0" \
-            "system-images;android-35;google_apis;x86_64"
+            "system-images;android-35;default;x86_64"
           test -x "${ANDROID_HOME}/platform-tools/adb"
           test -x "${ANDROID_HOME}/emulator/emulator"
           test -d "${ANDROID_HOME}/platforms/android-35"
           test -d "${ANDROID_HOME}/platforms/android-37.0"
           test -d "${ANDROID_HOME}/build-tools/36.0.0"
-          test -d "${ANDROID_HOME}/system-images/android-35/google_apis/x86_64"
+          test -d "${ANDROID_HOME}/system-images/android-35/default/x86_64"
           "${ANDROID_HOME}/emulator/emulator" -version
           echo "Verified API 35 Google APIs x86_64 image and compile SDK 37."
 
@@ -129,11 +129,11 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_2
           cores: 2
-          ram-size: 2048M
+          ram-size: 4096M
           emulator-boot-timeout: 1200
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
@@ -182,6 +182,18 @@ jobs:
           test -d "$RESULTS_DIR"
           grep -R -q "RetentionDeletionTest" "$RESULTS_DIR"
           grep -R -q "RetentionWorkTest" "$RESULTS_DIR"
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+          reports = glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
+          suites = [ET.parse(path).getroot() for path in reports if path.endswith(".xml")]
+          tests = sum(int(s.get("tests", 0)) for root in suites for s in ([root] if root.tag == "testsuite" else root.findall("testsuite")))
+          failures = sum(int(s.get("failures", 0)) + int(s.get("errors", 0)) for root in suites for s in ([root] if root.tag == "testsuite" else root.findall("testsuite")))
+          skipped = sum(int(s.get("skipped", 0)) for root in suites for s in ([root] if root.tag == "testsuite" else root.findall("testsuite")))
+          if tests < 6 or failures or skipped:
+              raise SystemExit(f"Instrumentation report invalid: tests={tests}, failures={failures}, skipped={skipped}")
+          print(f"Instrumentation report verified: {tests} tests, 0 failures, 0 skipped.")
+          PY
           echo "Retention deletion instrumentation report verified."
 
       - name: Record instrumentation report status
