@@ -47,22 +47,14 @@ jobs:
           set -euo pipefail
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
           test -x "$SDKMANAGER"
-
-          # sdkmanager exits successfully after accepting licenses; the producer
-          # (yes) can receive SIGPIPE once sdkmanager closes stdin. Capture the
-          # consumer's status without letting pipefail misclassify that SIGPIPE.
           set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
           LICENSE_STATUS=${PIPESTATUS[1]}
           set -o pipefail
           test "$LICENSE_STATUS" -eq 0
-
           "$SDKMANAGER" --install \
-            "platform-tools" \
-            "emulator" \
-            "platforms;android-35" \
-            "platforms;android-37.0" \
-            "build-tools;36.0.0" \
+            "platform-tools" "emulator" "platforms;android-35" \
+            "platforms;android-37.0" "build-tools;36.0.0" \
             "system-images;android-35;google_apis;x86_64"
           test -x "${ANDROID_HOME}/platform-tools/adb"
           test -x "${ANDROID_HOME}/emulator/emulator"
@@ -71,23 +63,17 @@ jobs:
           test -d "${ANDROID_HOME}/build-tools/36.0.0"
           test -d "${ANDROID_HOME}/system-images/android-35/google_apis/x86_64"
           "${ANDROID_HOME}/emulator/emulator" -version
-          echo "Verified API 35 Google APIs x86_64 image and compile SDK 37."
 
       - name: Resolve dependency graph
-        id: dependencies
         run: gradle --no-daemon :app:dependencies
 
       - name: Clear prior verification outputs
         shell: bash
         run: |
           set -euo pipefail
-          rm -rf \
-            app/build/reports/tests/testDebugUnitTest \
-            app/build/test-results/testDebugUnitTest \
-            app/build/reports/lint-results-debug.html \
-            app/build/reports/lint-results-debug.sarif \
-            app/build/reports/androidTests/connected \
-            app/build/outputs/androidTest-results/connected \
+          rm -rf app/build/reports/tests/testDebugUnitTest app/build/test-results/testDebugUnitTest \
+            app/build/reports/lint-results-debug.html app/build/reports/lint-results-debug.sarif \
+            app/build/reports/androidTests/connected app/build/outputs/androidTest-results/connected \
             app/build/outputs/apk/debug
 
       - name: Run unit tests
@@ -107,8 +93,8 @@ jobs:
             echo "- SHA: $GITHUB_SHA"
             echo "- Unit tests: ${{ steps.unit_tests.outcome }}"
             echo "- Android lint: ${{ steps.android_lint.outcome }}"
-            echo "- A3.4 historical reference: SHA 723489d3cb892cf03653d5de3b30bd507d5d85ab, run 51190746989 (22/22 unit tests; lint passed)."
-            echo "- Historical evidence is not a substitute for this run's results."
+            echo "- Baseline A3.5 SHA: 726e544dcc7b8e997ae6b7b61b629216551798bf (23 unit tests; lint passed)."
+            echo "- Baseline evidence is not a substitute for this run's results."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload unit and lint evidence separately
@@ -153,13 +139,6 @@ jobs:
           RESULTS_DIR="app/build/outputs/androidTest-results/connected"
           test -d "$RESULTS_DIR"
           grep -R -q "SentraDatabaseMigrationTest" "$RESULTS_DIR"
-          echo "Migration instrumentation report verified."
-
-      - name: Record migration report status
-        if: always()
-        shell: bash
-        run: |
-          echo "- Migration instrumentation report: ${{ steps.migration_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify owner-control instrumentation report
         id: owner_control_report
@@ -170,7 +149,6 @@ jobs:
           RESULTS_DIR="app/build/outputs/androidTest-results/connected"
           test -d "$RESULTS_DIR"
           grep -R -q "OwnerControlRepositoryTest" "$RESULTS_DIR"
-          echo "Owner-control instrumentation report verified."
 
       - name: Verify retention deletion instrumentation report
         id: retention_report
@@ -181,14 +159,15 @@ jobs:
           RESULTS_DIR="app/build/outputs/androidTest-results/connected"
           test -d "$RESULTS_DIR"
           grep -R -q "RetentionDeletionTest" "$RESULTS_DIR"
-          echo "Retention deletion instrumentation report verified."
+          grep -R -q "RetentionWorkTest" "$RESULTS_DIR"
 
       - name: Record instrumentation report status
         if: always()
         shell: bash
         run: |
+          echo "- Migration instrumentation report: ${{ steps.migration_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Owner-control instrumentation report: ${{ steps.owner_control_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Retention deletion instrumentation report: ${{ steps.retention_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Retention deletion and scheduling reports: ${{ steps.retention_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Assemble debug APK
         id: assemble_apk
@@ -210,8 +189,7 @@ jobs:
       - name: Record APK checksum status
         if: always()
         shell: bash
-        run: |
-          echo "- APK checksum generation and verification: ${{ steps.apk_checksum.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "- APK checksum generation and verification: ${{ steps.apk_checksum.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Generate and verify build identity
         id: build_identity
@@ -227,8 +205,7 @@ jobs:
       - name: Record build identity status
         if: always()
         shell: bash
-        run: |
-          echo "- Build identity generation and verification: ${{ steps.build_identity.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "- Build identity generation and verification: ${{ steps.build_identity.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload instrumentation, APK and checksum evidence
         if: always()
@@ -265,12 +242,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run --rm \
-            -v "$GITHUB_WORKSPACE:/repo" \
-            ghcr.io/gitleaks/gitleaks:v8.24.2 \
-            git --redact --report-format json \
-            --report-path /repo/gitleaks-history-report.json \
-            --log-opts="--all" /repo
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.24.2 git --redact --report-format json \
+            --report-path /repo/gitleaks-history-report.json --log-opts="--all" /repo
 
       - name: Verify scan report is empty
         shell: bash
