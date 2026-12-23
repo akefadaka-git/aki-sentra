@@ -15,6 +15,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,7 +63,11 @@ class RetentionWorkTest {
         val infos = WorkManager.getInstance(context)
             .getWorkInfosForUniqueWork(RETENTION_WORK_NAME).get(30, TimeUnit.SECONDS)
         assertEquals(1, infos.size)
-        assertEquals(WorkInfo.State.ENQUEUED, infos.single().state)
+        val state = infos.single().state
+        assertTrue(
+            "Periodic work may be ENQUEUED or RUNNING when queried; actual state was $state",
+            state == WorkInfo.State.ENQUEUED || state == WorkInfo.State.RUNNING
+        )
     }
 
     private fun event(id: String, state: String, timestamp: Long) = EmergencyEventEntity(
