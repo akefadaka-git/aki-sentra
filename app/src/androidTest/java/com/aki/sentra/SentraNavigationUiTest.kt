@@ -1,13 +1,16 @@
 package com.aki.sentra
 
-import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -18,14 +21,23 @@ import org.junit.Test
 
 class SentraNavigationUiTest {
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createComposeRule()
+
+    private var widthState: MutableState<Int>? = null
 
     private fun render(widthDp: Int) {
         compose.setContent {
-            Box(Modifier.width(widthDp.dp).height(900.dp)) {
-                SentraApp(context = compose.activity)
+            val width = remember { mutableStateOf(widthDp) }
+            widthState = width
+            Box(Modifier.requiredWidth(width.value.dp).height(900.dp)) {
+                SentraApp(context = LocalContext.current)
             }
         }
+    }
+
+    private fun resize(widthDp: Int) {
+        compose.runOnIdle { requireNotNull(widthState).value = widthDp }
+        compose.waitForIdle()
     }
 
     @Test
@@ -34,7 +46,7 @@ class SentraNavigationUiTest {
         compose.onNodeWithTag("sentra-bottom-navigation").assertExists()
         compose.onNodeWithTag("sentra-navigation-rail").assertDoesNotExist()
 
-        render(800)
+        resize(800)
         compose.onNodeWithTag("sentra-navigation-rail").assertExists()
         compose.onNodeWithTag("sentra-bottom-navigation").assertDoesNotExist()
     }
