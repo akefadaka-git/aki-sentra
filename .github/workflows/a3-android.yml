@@ -3,6 +3,9 @@ name: A3 Android foundation
 on:
   push:
     branches: [feat/a3-android-foundation, chore/a3-lint-remediation, feat/a3.8-full-ui-navigation]
+    paths-ignore:
+      - app/src/androidTest/java/com/aki/sentra/SentraNavigationUiTest.kt
+      - .github/workflows/a3-compose-ui-focused.yml
 
 permissions:
   contents: read
