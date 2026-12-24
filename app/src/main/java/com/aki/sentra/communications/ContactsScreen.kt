@@ -79,8 +79,7 @@ fun ContactsScreen(context: Context) {
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(onClick = {
-                context.startActivity(Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
-                    .setType(ContactsContract.Contacts.CONTENT_TYPE))
+                context.startActivity(Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI))
             }, modifier = Modifier.weight(1f)) { Text("Create contact") }
             OutlinedButton(onClick = { refresh() }) { Text("Refresh") }
         }

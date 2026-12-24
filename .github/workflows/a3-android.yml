@@ -114,7 +114,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload unit and lint evidence separately
-        if: success()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: a3-unit-lint-evidence
@@ -142,9 +142,30 @@ jobs:
           pre-emulator-launch-script: adb kill-server || true; adb start-server; adb devices -l
           script: |
             set -euo pipefail
-            adb devices -l
+            mkdir -p app/build/diagnostics
+            adb devices -l | tee app/build/diagnostics/emulator-devices.txt
             adb get-state
-            gradle --no-daemon :app:connectedDebugAndroidTest
+            set +e
+            gradle --no-daemon :app:connectedDebugAndroidTest 2>&1 | tee app/build/diagnostics/instrumentation-console.log
+            TEST_STATUS=${PIPESTATUS[0]}
+            set -e
+            adb logcat -d -v threadtime > app/build/diagnostics/emulator-logcat.txt 2>&1 || true
+            adb shell dumpsys activity activities > app/build/diagnostics/emulator-activities.txt 2>&1 || true
+            adb shell dumpsys package com.aki.sentra > app/build/diagnostics/emulator-package.txt 2>&1 || true
+            exit "$TEST_STATUS"
+
+      - name: Upload instrumentation diagnostics (JUnit, HTML and emulator logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3-instrumentation-diagnostics
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+            app/build/diagnostics/
+            app/build/test-results/connected/
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Verify migration instrumentation report
         id: migration_report
