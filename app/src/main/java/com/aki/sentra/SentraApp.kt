@@ -173,10 +173,10 @@ private fun SettingsPage(open:(SentraPage)->Unit,dark:Boolean,onDarkChange:(Bool
     PageFrame {
         SentraSectionHeading("OWNER CONTROL","Settings & preferences")
         Text("Your device, your permissions, your decisions.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+        SentraFeatureCard("Language","Amharic-first interface foundation","workspace","PLATFORM FALLBACK"){open(SentraPage.LANGUAGE)}
         SentraFeatureCard("Permissions & owner controls","Review Android permission state and optional preferences","shield","READY"){open(SentraPage.PERMISSIONS)}
         SentraFeatureCard("Privacy & data","Collection, storage and retention boundaries","shield","LOCAL-FIRST"){open(SentraPage.PRIVACY)}
         SentraFeatureCard("Appearance","Dark Fusion and Fusion Light themes","settings","SESSION"){open(SentraPage.APPEARANCE)}
-        SentraFeatureCard("Language","Amharic-first interface foundation","workspace","PLATFORM FALLBACK"){open(SentraPage.LANGUAGE)}
         SentraFeatureCard("Diagnostics","Local device and app health information","workspace","BASIC"){open(SentraPage.DIAGNOSTICS)}
         SentraInfoCard("Security baseline","No cloud backup, remote IROKA, recording, transcripts, passive communications archive or production vault is enabled.")
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
