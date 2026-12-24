@@ -67,8 +67,8 @@ fun SentraApp(context: Context) {
                             Text(if(page in primaryTabs) "AKI SENTRA" else page.title,fontWeight=FontWeight.Bold,fontSize=17.sp,color=colors.onSurface)
                             Text("YOUR LIFE. CONNECTED. PROTECTED.",color=colors.onSurfaceVariant,fontSize=8.sp,letterSpacing=1.1.sp)
                         }
-                        IconButton(onClick={searchOpen=!searchOpen}, modifier=Modifier.semantics { contentDescription = "Search SENTRA workspace" }) { Text(if(searchOpen) "×" else "⌕",fontSize=25.sp,color=colors.primary) }
-                        IconButton(onClick={dialogTitle="Notification center"}, modifier=Modifier.semantics { contentDescription = "Open notification center" }) { Text("◉",fontSize=21.sp,color=colors.primary) }
+                        IconButton(onClick={searchOpen=!searchOpen}, modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).semantics { contentDescription = "Search SENTRA workspace" }) { Text(if(searchOpen) "×" else "⌕",fontSize=25.sp,color=colors.primary) }
+                        IconButton(onClick={dialogTitle="Notification center"}, modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).semantics { contentDescription = "Open notification center" }) { Text("◉",fontSize=21.sp,color=colors.primary) }
                         SentraAvatar()
                     }
                     if(searchOpen) {
@@ -161,7 +161,7 @@ private fun WorkspacePage(query:String,open:(SentraPage)->Unit) {
         Text("Choose a module. Each module reports its real implementation state; unavailable services are never simulated.",color=MaterialTheme.colorScheme.onSurfaceVariant)
         items.forEach { item ->
             val target=item.first
-            val state=when(target){SentraPage.VAULT->"LOCKED";SentraPage.IROKA->"OFFLINE";else->"NOT ACTIVE"}
+            val state=when(target){SentraPage.VAULT->"LOCKED · NOT IMPLEMENTED";SentraPage.IROKA->"OFFLINE · NOT CONNECTED";else->"NOT ACTIVE"}
             SentraFeatureCard(item.second,item.third,if(target==SentraPage.VAULT)"shield" else "workspace",state){open(target)}
         }
         if(items.isEmpty()) SentraInfoCard("No matches","Try another search term.")
@@ -191,7 +191,7 @@ private fun CapabilityPage(title:String,description:String,status:String,details
     PageFrame {
         SentraSectionHeading("CAPABILITY CENTER",title)
         SentraFusionArtwork()
-        SentraPill(status,Color(0xFFFFC56B))
+        Text(status,color=Color(0xFFFFC56B),fontWeight=FontWeight.Bold,fontSize=12.sp,letterSpacing=.5.sp)
         Text(description,color=MaterialTheme.colorScheme.onSurfaceVariant)
         details.forEachIndexed { index,detail -> SentraInfoCard("0" + (index+1) + " · " + if(index==0) "Current boundary" else "Implementation note",detail) }
         SentraInfoCard("Trust promise","The interface does not claim that an inactive capability is operational. Enabling a future service will require explicit consent, implementation, security review and acceptance tests.")
@@ -216,7 +216,8 @@ private fun AppearancePage(dark:Boolean,onDarkChange:(Boolean)->Unit) {
 @Composable
 private fun LanguagePage() {
     PageFrame {
-        SentraSectionHeading("LANGUAGE","Amharic-first foundation")
+        SentraSectionHeading("LANGUAGE","Language preferences")
+        SentraInfoCard("Amharic-first foundation","Amharic is the intended primary localization; translated resources and persisted language selection are not yet implemented.")
         SentraInfoCard("አማርኛ","የቋንቋ ምርጫ እና የተተረጎሙ የጽሑፍ ሀብቶች በቀጣይ የትርጉም ደረጃ ይጨመራሉ።")
         SentraInfoCard("English","English is the current interface language. Language selection is not yet persisted.")
         SentraInfoCard("Font rendering","Ethiopic text relies on Android system font fallback; custom font binaries are not bundled.")
