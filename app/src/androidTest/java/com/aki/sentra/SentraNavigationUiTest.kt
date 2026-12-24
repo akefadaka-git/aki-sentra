@@ -1,5 +1,6 @@
 package com.aki.sentra
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
@@ -7,31 +8,32 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
 import org.junit.Test
 
 class SentraNavigationUiTest {
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createComposeRule()
 
     private var widthState: MutableState<Int>? = null
 
     private fun render(widthDp: Int) {
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
         compose.setContent {
             val width = remember { mutableStateOf(widthDp) }
             widthState = width
             Box(Modifier.requiredWidth(width.value.dp).height(900.dp)) {
-                SentraApp(context = LocalContext.current)
+                SentraApp(context = appContext)
             }
         }
     }
