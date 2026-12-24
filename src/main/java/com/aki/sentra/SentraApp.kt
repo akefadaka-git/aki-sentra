@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.aki.sentra.permissions.OwnerControlsScreen
 import com.aki.sentra.ui.*
 import com.aki.sentra.ui.assets.SentraFusionArtwork
@@ -43,7 +46,7 @@ fun SentraApp(context: Context) {
             Scaffold(
                 containerColor=colors.background,
                 bottomBar={
-                    if (!wide) NavigationBar(containerColor=colors.surface, tonalElevation=0.dp) {
+                    if (!wide) NavigationBar(modifier=Modifier.testTag("sentra-bottom-navigation"), containerColor=colors.surface, tonalElevation=0.dp) {
                         primaryTabs.forEach { tab ->
                             NavigationBarItem(
                                 selected=page==tab || (tab==SentraPage.WORKSPACE && page in listOf(SentraPage.CALLS,SentraPage.MESSAGES,SentraPage.VAULT,SentraPage.IROKA)),
@@ -64,8 +67,8 @@ fun SentraApp(context: Context) {
                             Text(if(page in primaryTabs) "AKI SENTRA" else page.title,fontWeight=FontWeight.Bold,fontSize=17.sp,color=colors.onSurface)
                             Text("YOUR LIFE. CONNECTED. PROTECTED.",color=colors.onSurfaceVariant,fontSize=8.sp,letterSpacing=1.1.sp)
                         }
-                        IconButton(onClick={searchOpen=!searchOpen}) { Text(if(searchOpen) "×" else "⌕",fontSize=25.sp,color=colors.primary) }
-                        IconButton(onClick={dialogTitle="Notification center"}) { Text("◉",fontSize=21.sp,color=colors.primary) }
+                        IconButton(onClick={searchOpen=!searchOpen}, modifier=Modifier.semantics { contentDescription = "Search SENTRA workspace" }) { Text(if(searchOpen) "×" else "⌕",fontSize=25.sp,color=colors.primary) }
+                        IconButton(onClick={dialogTitle="Notification center"}, modifier=Modifier.semantics { contentDescription = "Open notification center" }) { Text("◉",fontSize=21.sp,color=colors.primary) }
                         SentraAvatar()
                     }
                     if(searchOpen) {
@@ -73,7 +76,7 @@ fun SentraApp(context: Context) {
                         Spacer(Modifier.height(8.dp))
                     }
                     Row(Modifier.weight(1f).fillMaxWidth()) {
-                        if(wide) NavigationRail(containerColor=colors.surface) {
+                        if(wide) NavigationRail(modifier=Modifier.testTag("sentra-navigation-rail"), containerColor=colors.surface) {
                             primaryTabs.forEach { tab ->
                                 NavigationRailItem(selected=page==tab || (tab==SentraPage.WORKSPACE && page in listOf(SentraPage.CALLS,SentraPage.MESSAGES,SentraPage.VAULT,SentraPage.IROKA)),onClick={page=tab},icon={SentraIcon(tab.icon)},label={Text(tab.title)})
                             }
