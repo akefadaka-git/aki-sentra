@@ -1,12 +1,10 @@
 package com.aki.sentra
 
 import android.content.Context
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,276 +14,220 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aki.sentra.permissions.OwnerControlsScreen
+import com.aki.sentra.ui.*
+import com.aki.sentra.ui.assets.SentraFusionArtwork
+import com.aki.sentra.ui.theme.SentraFusion
+import com.aki.sentra.ui.theme.SentraTheme
 
-private val Navy = Color(0xFF101C2C)
-private val Cyan = Color(0xFF20C5D8)
-private val Silver = Color(0xFF172536)
-private val Light = Color(0xFFF6F8FA)
-private val Mint = Color(0xFF53D6A0)
-private val Amber = Color(0xFFFFC56B)
-
-private enum class Page(val title: String, val glyph: String) {
-    HOME("Home", "⌂"), FAMILY("Family", "♡"), HUB("Workspace", "◈"),
-    CALLS("Calls", "☎"), MESSAGES("Messages", "✉"), VAULT("Sentra Vault", "▣"),
-    IROKA("Intelligence", "✧"), SETTINGS("Settings", "⚙"),
-    PERMISSIONS("Permissions & Owner Controls", "◉"), PRIVACY("Privacy & Data", "◇"),
-    APPEARANCE("Appearance", "◐"), LANGUAGE("Language", "文"), DIAGNOSTICS("Diagnostics", "⌁")
+private enum class SentraPage(val title: String, val icon: String) {
+    HOME("Home","home"), FAMILY("Family","family"), WORKSPACE("Workspace","workspace"),
+    CALLS("Calls","workspace"), MESSAGES("Messages","workspace"), VAULT("Sentra Vault","shield"),
+    IROKA("IROKA Intelligence","workspace"), SETTINGS("Settings","settings"),
+    PERMISSIONS("Permissions","shield"), PRIVACY("Privacy & data","shield"),
+    APPEARANCE("Appearance","settings"), LANGUAGE("Language","workspace"), DIAGNOSTICS("Diagnostics","workspace")
 }
+private val primaryTabs = listOf(SentraPage.HOME, SentraPage.FAMILY, SentraPage.WORKSPACE, SentraPage.SETTINGS)
 
 @Composable
 fun SentraApp(context: Context) {
-    var page by remember { mutableStateOf(Page.HOME) }
+    var page by remember { mutableStateOf(SentraPage.HOME) }
     var dark by remember { mutableStateOf(true) }
-    val scheme = if (dark) darkColorScheme(
-        primary = Cyan, onPrimary = Navy, secondary = Color(0xFFB9C8D5),
-        background = Navy, surface = Silver, onSurface = Color(0xFFEAF2F7),
-        surfaceVariant = Color(0xFF24384A), onSurfaceVariant = Color(0xFF9FB1C0)
-    ) else lightColorScheme(
-        primary = Color(0xFF087F91), background = Light, surface = Color.White,
-        onSurface = Color(0xFF142536), surfaceVariant = Color(0xFFE8EEF3),
-        onSurfaceVariant = Color(0xFF526678)
-    )
+    var searchOpen by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf("") }
+    var dialogTitle by remember { mutableStateOf<String?>(null) }
 
-    MaterialTheme(colorScheme = scheme) {
-        val rootPages = listOf(Page.HOME, Page.FAMILY, Page.HUB, Page.SETTINGS)
-        val back = {
-            page = when (page) {
-                Page.CALLS, Page.MESSAGES, Page.VAULT, Page.IROKA -> Page.HUB
-                Page.PERMISSIONS, Page.PRIVACY, Page.APPEARANCE, Page.LANGUAGE, Page.DIAGNOSTICS -> Page.SETTINGS
-                else -> Page.HOME
-            }
-        }
-        Scaffold(
-            containerColor = scheme.background,
-            bottomBar = {
-                NavigationBar(containerColor = scheme.surface, tonalElevation = 0.dp) {
-                    listOf(Page.HOME, Page.FAMILY, Page.HUB, Page.SETTINGS).forEach { tab ->
-                        NavigationBarItem(
-                            selected = page == tab || (tab == Page.HUB && page in listOf(Page.CALLS, Page.MESSAGES, Page.VAULT, Page.IROKA)),
-                            onClick = { page = tab },
-                            icon = { Text(tab.glyph, fontSize = 21.sp) },
-                            label = { Text(tab.title, fontSize = 11.sp) }
-                        )
-                    }
-                }
-            }
-        ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (page !in rootPages) {
-                        Surface(
-                            color = scheme.surfaceVariant, shape = RoundedCornerShape(13.dp),
-                            modifier = Modifier.size(42.dp).clickable { back() }
-                        ) { Box(contentAlignment = Alignment.Center) { Text("‹", fontSize = 30.sp) } }
-                        Spacer(Modifier.width(12.dp))
-                    } else {
-                        Surface(color = Color(0xFF17384A), shape = RoundedCornerShape(13.dp), modifier = Modifier.size(42.dp)) {
-                            Box(contentAlignment = Alignment.Center) { Text("S", color = Cyan, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+    SentraTheme(dark=dark) {
+        val colors = MaterialTheme.colorScheme
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= 720.dp
+            Scaffold(
+                containerColor=colors.background,
+                bottomBar={
+                    if (!wide) NavigationBar(containerColor=colors.surface, tonalElevation=0.dp) {
+                        primaryTabs.forEach { tab ->
+                            NavigationBarItem(
+                                selected=page==tab || (tab==SentraPage.WORKSPACE && page in listOf(SentraPage.CALLS,SentraPage.MESSAGES,SentraPage.VAULT,SentraPage.IROKA)),
+                                onClick={ page=tab; searchOpen=false },
+                                icon={ SentraIcon(tab.icon, tint=if(page==tab) colors.primary else colors.onSurfaceVariant) },
+                                label={ Text(tab.title,fontSize=10.sp) }
+                            )
                         }
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(if (page in rootPages) "AKI SENTRA" else page.title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("YOUR LIFE. CONNECTED. PROTECTED.", color = scheme.onSurfaceVariant, fontSize = 9.sp, letterSpacing = 1.sp)
-                    }
-                    Surface(color = Color(0xFF173B3F), shape = RoundedCornerShape(50)) {
-                        Text("  LOCAL  ", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 7.dp))
                     }
                 }
-                when (page) {
-                    Page.HOME -> HomePage(scheme.surface, scheme.onSurface, scheme.onSurfaceVariant) { page = it }
-                    Page.FAMILY -> FamilyPage(scheme.surface, scheme.onSurface, scheme.onSurfaceVariant)
-                    Page.HUB -> HubPage(scheme.surface, scheme.onSurface, scheme.onSurfaceVariant) { page = it }
-                    Page.CALLS -> ModulePage("Smart calling", "☎", "Dedicated calling workspace; Android Telecom integration is not active.", "NOT ACTIVE", listOf("No default-dialer role is requested.", "No call screening or interception is active.", "Required Android services must be implemented and verified first."), scheme.surface, scheme.onSurface, scheme.onSurfaceVariant)
-                    Page.MESSAGES -> ModulePage("Secure messages", "✉", "Messaging workspace with explicit platform-role onboarding.", "NOT ACTIVE", listOf("No SMS provider access or message interception is active.", "No message bodies are collected or archived.", "Default SMS integration requires separate implementation and approval."), scheme.surface, scheme.onSurface, scheme.onSurfaceVariant)
-                    Page.VAULT -> ModulePage("Sentra Vault", "▣", "A protected space for owner-selected private records.", "LOCKED — NOT IMPLEMENTED", listOf("Production vault storage and encryption are not implemented.", "No biometric unlock, key lifecycle or recovery flow is active.", "Do not store sensitive records in this preview."), scheme.surface, scheme.onSurface, scheme.onSurfaceVariant)
-                    Page.IROKA -> ModulePage("IROKA Intelligence", "✧", "Optional intelligence designed to assist, not control, your device.", "OFFLINE / NOT CONNECTED", listOf("No remote IROKA endpoint or credentials are configured.", "No personal content is sent to an AI provider.", "Local deterministic safety and permission policies remain authoritative."), scheme.surface, scheme.onSurface, scheme.onSurfaceVariant)
-                    Page.SETTINGS -> SettingsPage(scheme.surface, scheme.onSurface, scheme.onSurfaceVariant) { page = it }
-                    Page.PERMISSIONS -> OwnerControlsScreen(context = context, modifier = Modifier.fillMaxSize())
-                    Page.PRIVACY -> ModulePage("Privacy & Data", "◇", "Privacy controls and local data lifecycle.", "LOCAL-FIRST POLICY", listOf("Owner preferences are stored locally.", "Cloud sync and cloud backup are disabled.", "Recording, transcripts and passive communications archiving are disabled.", "Sensitive access is explicit and revocable."), scheme.surface, scheme.onSurface, scheme.onSurfaceVariant)
-                    Page.APPEARANCE -> AppearancePage(scheme.surface, scheme.onSurface, scheme.onSurfaceVariant, dark) { dark = it }
-                    Page.LANGUAGE -> ModulePage("Language", "文", "Amharic-first language foundation.", "NOT YET PERSISTED", listOf("Amharic and English are the planned interface languages.", "Language selection is not yet persisted in this build."), scheme.surface, scheme.onSurface, scheme.onSurfaceVariant)
-                    Page.DIAGNOSTICS -> ModulePage("Diagnostics", "⌁", "Device and application health information.", "BASIC DIAGNOSTICS ONLY", listOf("No diagnostics are uploaded from this page.", "No message content, contacts or credentials are collected.", "Full diagnostic export and audit browsing are not implemented."), scheme.surface, scheme.onSurface, scheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomePage(surface: Color, fg: Color, muted: Color, open: (Page) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17384A)), shape = RoundedCornerShape(25.dp)) {
-            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("YOUR PERSONAL\nSECURITY SPACE", color = Color.White, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
-                Text("A calm, local-first control center for the things that matter.", color = Color(0xFFB8D0DC), fontSize = 14.sp)
-                Text("DEVICE-FIRST  •  PRIVATE BY DESIGN", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        SectionTitle("SECURITY OVERVIEW", "Core status", fg, muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatusCard("Local policies", "FOUNDATION", "✓", Mint, surface, Modifier.weight(1f))
-            StatusCard("Cloud sync", "DISABLED", "—", Amber, surface, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatusCard("IROKA", "NOT CONNECTED", "✧", Amber, surface, Modifier.weight(1f))
-            StatusCard("Vault", "NOT ACTIVE", "▣", Amber, surface, Modifier.weight(1f))
-        }
-        SectionTitle("YOUR WORKSPACE", "Quick access", fg, muted)
-        FeatureTile("Family protection", "Local safety-policy foundation", "♡", surface, fg, muted) { open(Page.FAMILY) }
-        FeatureTile("Communications", "Calls and messages workspaces", "◈", surface, fg, muted) { open(Page.HUB) }
-        FeatureTile("Sentra Vault", "Protected records — not active yet", "▣", surface, fg, muted) { open(Page.VAULT) }
-        FeatureTile("Owner controls", "Permissions, roles and feature access", "⚙", surface, fg, muted) { open(Page.PERMISSIONS) }
-    }
-}
-
-@Composable
-private fun FamilyPage(surface: Color, fg: Color, muted: Color) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        PageIntro("Family protection", "Safety decisions remain deterministic and independent of remote AI.", surface, fg, "♡")
-        StatusBanner("POLICY FOUNDATION", "Local emergency policy is part of the foundation. Trusted-contact workflows and alert delivery are not active here.", Cyan)
-        InfoCard("Trusted circle", "Trusted contacts and family membership management are not implemented in this build.", surface, fg, muted)
-        InfoCard("Emergency events", "This page does not report an active emergency. Event inbox and acknowledgement UI are future work.", surface, fg, muted)
-        InfoCard("Alert delivery", "Notification permission is separate from delivery. Android, device and channel restrictions may block alerts.", surface, fg, muted)
-        InfoCard("Safety invariant", "IROKA cannot change family membership, suppress local policy or authorize high-impact actions.", surface, fg, muted)
-    }
-}
-
-@Composable
-private fun HubPage(surface: Color, fg: Color, muted: Color, open: (Page) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        PageIntro("Your workspace", "Open a dedicated module. Each page reports its real implementation state.", surface, fg, "◈")
-        FeatureTile("Smart calling", "Telecom integration pending", "☎", surface, fg, muted) { open(Page.CALLS) }
-        FeatureTile("Secure messages", "SMS role integration pending", "✉", surface, fg, muted) { open(Page.MESSAGES) }
-        FeatureTile("Sentra Vault", "Vault implementation unavailable", "▣", surface, fg, muted) { open(Page.VAULT) }
-        FeatureTile("IROKA Intelligence", "No provider connected", "✧", surface, fg, muted) { open(Page.IROKA) }
-    }
-}
-
-@Composable
-private fun SettingsPage(surface: Color, fg: Color, muted: Color, open: (Page) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        PageIntro("Control your experience", "Sensitive access is never enabled silently.", surface, fg, "⚙")
-        FeatureTile("Permissions & Owner Controls", "Contacts, notifications and Android roles", "◉", surface, fg, muted) { open(Page.PERMISSIONS) }
-        FeatureTile("Privacy & Data", "Local storage, collection and retention boundaries", "◇", surface, fg, muted) { open(Page.PRIVACY) }
-        FeatureTile("Appearance", "AKI Fusion dark and light presentation", "◐", surface, fg, muted) { open(Page.APPEARANCE) }
-        FeatureTile("Language", "Amharic-first and English foundation", "文", surface, fg, muted) { open(Page.LANGUAGE) }
-        FeatureTile("Diagnostics", "Privacy-safe device health information", "⌁", surface, fg, muted) { open(Page.DIAGNOSTICS) }
-        InfoCard("Security boundary", "No cloud backup, remote IROKA, recording, transcripts or passive communication archive is enabled.", surface, fg, muted)
-    }
-}
-
-@Composable
-private fun AppearancePage(surface: Color, fg: Color, muted: Color, dark: Boolean, change: (Boolean) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        PageIntro("AKI Fusion appearance", "Choose a visual mode for this session. Persistent theme preferences are not implemented yet.", surface, fg, "◐")
-        Card(colors = CardDefaults.cardColors(containerColor = surface), shape = RoundedCornerShape(20.dp)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Dark Fusion", color = fg, fontWeight = FontWeight.SemiBold)
-                        Text("Sentra Navy • Intelligence Cyan", color = muted, fontSize = 12.sp)
+            ) { padding ->
+                Column(Modifier.fillMaxSize().padding(padding)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Surface(color=Color(0xFF17384A),shape=RoundedCornerShape(15.dp),modifier=Modifier.size(44.dp)) {
+                            Box(contentAlignment=Alignment.Center) { Text("S",color=SentraFusion.Cyan,fontSize=25.sp,fontWeight=FontWeight.Black) }
+                        }
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)) {
+                            Text(if(page in primaryTabs) "AKI SENTRA" else page.title,fontWeight=FontWeight.Bold,fontSize=17.sp,color=colors.onSurface)
+                            Text("YOUR LIFE. CONNECTED. PROTECTED.",color=colors.onSurfaceVariant,fontSize=8.sp,letterSpacing=1.1.sp)
+                        }
+                        IconButton(onClick={searchOpen=!searchOpen}) { Text(if(searchOpen) "×" else "⌕",fontSize=25.sp,color=colors.primary) }
+                        IconButton(onClick={dialogTitle="Notification center"}) { Text("◉",fontSize=21.sp,color=colors.primary) }
+                        SentraAvatar()
                     }
-                    Button(onClick = { change(true) }) { Text(if (dark) "Selected" else "Apply") }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Fusion Light", color = fg, fontWeight = FontWeight.SemiBold)
-                        Text("Clean light • Trust Silver", color = muted, fontSize = 12.sp)
+                    if(searchOpen) {
+                        OutlinedTextField(value=searchText,onValueChange={searchText=it},modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp),singleLine=true,label={Text("Search SENTRA workspace")},placeholder={Text("Find a page or capability")})
+                        Spacer(Modifier.height(8.dp))
                     }
-                    Button(onClick = { change(false) }) { Text(if (!dark) "Selected" else "Apply") }
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        if(wide) NavigationRail(containerColor=colors.surface) {
+                            primaryTabs.forEach { tab ->
+                                NavigationRailItem(selected=page==tab || (tab==SentraPage.WORKSPACE && page in listOf(SentraPage.CALLS,SentraPage.MESSAGES,SentraPage.VAULT,SentraPage.IROKA)),onClick={page=tab},icon={SentraIcon(tab.icon)},label={Text(tab.title)})
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            when(page) {
+                                SentraPage.HOME -> HomePage(open={page=it},notify={dialogTitle=it})
+                                SentraPage.FAMILY -> FamilyPage(notify={dialogTitle=it})
+                                SentraPage.WORKSPACE -> WorkspacePage(searchText,open={page=it})
+                                SentraPage.CALLS -> CapabilityPage("Smart calling","A focused calling workspace with owner-controlled integration boundaries.","NOT ACTIVE",listOf("No default-dialer role is requested.","No call screening, interception or recording is active.","Telecom integration requires a separately reviewed implementation."))
+                                SentraPage.MESSAGES -> CapabilityPage("Secure messages","A clear home for future owner-directed messaging tools.","NOT ACTIVE",listOf("No SMS provider access or message interception is active.","No message bodies are collected or archived.","Default SMS integration is not implemented."))
+                                SentraPage.VAULT -> CapabilityPage("Sentra Vault","A private-space experience designed around explicit owner control.","LOCKED · NOT IMPLEMENTED",listOf("Production vault storage and encryption are not implemented.","No biometric unlock, key lifecycle or recovery flow is active.","Do not store sensitive records in this preview."))
+                                SentraPage.IROKA -> CapabilityPage("IROKA Intelligence","Assistive intelligence that must remain subordinate to local safety policy.","OFFLINE · NOT CONNECTED",listOf("No remote IROKA endpoint or credentials are configured.","No personal content is sent to an AI provider.","Local deterministic safety and permission policies remain authoritative."))
+                                SentraPage.SETTINGS -> SettingsPage(open={page=it},dark=dark,onDarkChange={dark=it})
+                                SentraPage.PERMISSIONS -> OwnerControlsScreen(context=context,modifier=Modifier.fillMaxSize())
+                                SentraPage.PRIVACY -> CapabilityPage("Privacy & data","Privacy controls are designed to make data boundaries visible and reviewable.","LOCAL-FIRST POLICY",listOf("Owner preferences are stored locally.","Cloud sync and cloud backup are disabled.","Recording, transcripts and passive communications archiving are disabled.","Sensitive access is explicit and revocable."))
+                                SentraPage.APPEARANCE -> AppearancePage(dark=dark,onDarkChange={dark=it})
+                                SentraPage.LANGUAGE -> LanguagePage()
+                                SentraPage.DIAGNOSTICS -> DiagnosticsPage()
+                            }
+                        }
+                    }
                 }
             }
         }
+        if(dialogTitle!=null) AlertDialog(onDismissRequest={dialogTitle=null},title={Text(dialogTitle!!)},text={Text("This surface is part of the SENTRA interface foundation. No message delivery, external service, emergency alert or background action is performed by this preview.")},confirmButton={TextButton(onClick={dialogTitle=null}){Text("Close")}})
     }
 }
 
 @Composable
-private fun ModulePage(title: String, glyph: String, summary: String, status: String, details: List<String>, surface: Color, fg: Color, muted: Color) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        PageIntro(title, summary, surface, fg, glyph)
-        StatusBanner(status, "This is an honest capability status, not an active service claim.", Amber)
-        details.forEachIndexed { index, detail -> InfoCard("0" + (index + 1), detail, surface, fg, muted) }
+private fun PageFrame(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=18.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(15.dp),content=content)
+}
+
+@Composable
+private fun HomePage(open:(SentraPage)->Unit,notify:(String)->Unit) {
+    PageFrame {
+        SentraFusionArtwork()
+        Column(verticalArrangement=Arrangement.spacedBy(7.dp)) {
+            SentraPill("Private by design",Color(0xFF53D6A0))
+            Text("Your personal security space",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Black)
+            Text("One calm control center for the people, conversations and decisions that matter.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        SentraSectionHeading("SYSTEM OVERVIEW","Your protection status")
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            SentraMetricCard("Local policy","READY","Deterministic foundation","shield",Modifier.weight(1f))
+            SentraMetricCard("Cloud sync","OFF","No cloud transfer","workspace",Modifier.weight(1f))
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            SentraMetricCard("IROKA","OFFLINE","No provider connected","workspace",Modifier.weight(1f))
+            SentraMetricCard("Vault","LOCKED","Not implemented","shield",Modifier.weight(1f))
+        }
+        SentraSectionHeading("YOUR LIFE","Quick access")
+        SentraFeatureCard("Family protection","Trusted circle and safety policy foundation","family","FOUNDATION"){open(SentraPage.FAMILY)}
+        SentraFeatureCard("Communications","Calling and messaging workspaces","workspace","NOT ACTIVE"){open(SentraPage.WORKSPACE)}
+        SentraFeatureCard("Sentra Vault","Private records space · implementation pending","shield","LOCKED"){open(SentraPage.VAULT)}
+        SentraFeatureCard("Owner controls","Permissions, privacy and device preferences","settings","READY"){open(SentraPage.SETTINGS)}
+        OutlinedButton(onClick={notify("Quick actions")},modifier=Modifier.fillMaxWidth()){Text("Open quick actions")}
     }
 }
 
 @Composable
-private fun PageIntro(title: String, description: String, surface: Color, fg: Color, glyph: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = surface), shape = RoundedCornerShape(22.dp)) {
-        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(glyph, color = Cyan, fontSize = 34.sp, modifier = Modifier.padding(end = 14.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 19.sp)
-            }
+private fun FamilyPage(notify:(String)->Unit) {
+    PageFrame {
+        SentraSectionHeading("PEOPLE FIRST","Family protection")
+        Text("A trusted, owner-directed safety space. Membership, delivery and emergency workflows must be verified before they are presented as live.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+        SentraFusionArtwork()
+        SentraInfoCard("Trusted circle","Family members and trusted contacts are not yet stored or managed by this build.")
+        SentraInfoCard("Emergency readiness","Local safety-policy foundations remain separate from notification permission and any future alert-delivery service.")
+        SentraInfoCard("Acknowledgement inbox","Emergency event inbox, delivery receipts and acknowledgement workflows are not active.")
+        SentraInfoCard("Safety invariant","IROKA cannot change family membership, suppress local policy or authorize high-impact actions.")
+        OutlinedButton(onClick={notify("Trusted circle setup")},modifier=Modifier.fillMaxWidth()){Text("Explore trusted-circle design")}
+    }
+}
+
+@Composable
+private fun WorkspacePage(query:String,open:(SentraPage)->Unit) {
+    val items=listOf(Triple(SentraPage.CALLS,"Smart calling","Telecom workspace · no call service active"),Triple(SentraPage.MESSAGES,"Secure messages","Messaging workspace · no SMS service active"),Triple(SentraPage.VAULT,"Sentra Vault","Protected records · locked preview"),Triple(SentraPage.IROKA,"IROKA Intelligence","Personal intelligence · offline"))
+        .filter { query.isBlank() || it.second.contains(query,true) || it.third.contains(query,true) }
+    PageFrame {
+        SentraSectionHeading("ONE CONNECTED EXPERIENCE","Your workspace")
+        Text("Choose a module. Each module reports its real implementation state; unavailable services are never simulated.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+        items.forEach { item ->
+            val target=item.first
+            val state=when(target){SentraPage.VAULT->"LOCKED";SentraPage.IROKA->"OFFLINE";else->"NOT ACTIVE"}
+            SentraFeatureCard(item.second,item.third,if(target==SentraPage.VAULT)"shield" else "workspace",state){open(target)}
+        }
+        if(items.isEmpty()) SentraInfoCard("No matches","Try another search term.")
+    }
+}
+
+@Composable
+private fun SettingsPage(open:(SentraPage)->Unit,dark:Boolean,onDarkChange:(Boolean)->Unit) {
+    PageFrame {
+        SentraSectionHeading("OWNER CONTROL","Settings & preferences")
+        Text("Your device, your permissions, your decisions.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+        SentraFeatureCard("Permissions & owner controls","Review Android permission state and optional preferences","shield","READY"){open(SentraPage.PERMISSIONS)}
+        SentraFeatureCard("Privacy & data","Collection, storage and retention boundaries","shield","LOCAL-FIRST"){open(SentraPage.PRIVACY)}
+        SentraFeatureCard("Appearance","Dark Fusion and Fusion Light themes","settings","SESSION"){open(SentraPage.APPEARANCE)}
+        SentraFeatureCard("Language","Amharic-first interface foundation","workspace","PLATFORM FALLBACK"){open(SentraPage.LANGUAGE)}
+        SentraFeatureCard("Diagnostics","Local device and app health information","workspace","BASIC"){open(SentraPage.DIAGNOSTICS)}
+        SentraInfoCard("Security baseline","No cloud backup, remote IROKA, recording, transcripts, passive communications archive or production vault is enabled.")
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) { Text("Dark Fusion",fontWeight=FontWeight.SemiBold);Text("Apply this session's visual mode",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+            Switch(checked=dark,onCheckedChange=onDarkChange)
         }
     }
 }
 
 @Composable
-private fun SectionTitle(eyebrow: String, title: String, fg: Color, muted: Color) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(eyebrow, color = muted, fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
-        Text(title, color = fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+private fun CapabilityPage(title:String,description:String,status:String,details:List<String>) {
+    PageFrame {
+        SentraSectionHeading("CAPABILITY CENTER",title)
+        SentraFusionArtwork()
+        SentraPill(status,Color(0xFFFFC56B))
+        Text(description,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        details.forEachIndexed { index,detail -> SentraInfoCard("0" + (index+1) + " · " + if(index==0) "Current boundary" else "Implementation note",detail) }
+        SentraInfoCard("Trust promise","The interface does not claim that an inactive capability is operational. Enabling a future service will require explicit consent, implementation, security review and acceptance tests.")
     }
 }
 
 @Composable
-private fun StatusCard(title: String, value: String, glyph: String, accent: Color, surface: Color, modifier: Modifier = Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = surface), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(glyph, color = accent, fontSize = 22.sp)
-            Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-            Text(value, color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+private fun AppearancePage(dark:Boolean,onDarkChange:(Boolean)->Unit) {
+    PageFrame {
+        SentraSectionHeading("DESIGN SYSTEM","AKI Fusion appearance")
+        SentraFusionArtwork()
+        SentraInfoCard("Dark Fusion","Sentra Navy, Trust Silver and Intelligence Cyan.")
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            Text("Use Dark Fusion",fontWeight=FontWeight.SemiBold);Switch(checked=dark,onCheckedChange=onDarkChange)
         }
+        SentraInfoCard("Fusion Light","Bright surfaces, deep ink and high-contrast controls.")
+        SentraInfoCard("Typography","The interface uses Android's sans-serif font family and platform fallback for Ethiopic glyphs. A separately bundled Amharic font pack is not claimed in this build.")
+        SentraInfoCard("Motion & accessibility","Motion is intentionally restrained; controls use Material touch targets and semantic text labels.")
     }
 }
 
 @Composable
-private fun FeatureTile(title: String, description: String, glyph: String, surface: Color, fg: Color, muted: Color, onClick: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = surface),
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = Color(0xFF1C3A4B), shape = RoundedCornerShape(14.dp), modifier = Modifier.size(46.dp)) {
-                Box(contentAlignment = Alignment.Center) { Text(glyph, color = Cyan, fontSize = 23.sp) }
-            }
-            Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text(description, color = muted, fontSize = 12.sp, lineHeight = 17.sp)
-            }
-            Text("›", color = Cyan, fontSize = 26.sp)
-        }
+private fun LanguagePage() {
+    PageFrame {
+        SentraSectionHeading("LANGUAGE","Amharic-first foundation")
+        SentraInfoCard("አማርኛ","የቋንቋ ምርጫ እና የተተረጎሙ የጽሑፍ ሀብቶች በቀጣይ የትርጉም ደረጃ ይጨመራሉ።")
+        SentraInfoCard("English","English is the current interface language. Language selection is not yet persisted.")
+        SentraInfoCard("Font rendering","Ethiopic text relies on Android system font fallback; custom font binaries are not bundled.")
     }
 }
 
 @Composable
-private fun InfoCard(title: String, description: String, surface: Color, fg: Color, muted: Color) {
-    Card(colors = CardDefaults.cardColors(containerColor = surface), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text(description, color = muted, fontSize = 12.sp, lineHeight = 18.sp)
-        }
-    }
-}
-
-@Composable
-private fun StatusBanner(status: String, message: String, accent: Color) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.12f)),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(status, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text(message, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, lineHeight = 18.sp)
-        }
+private fun DiagnosticsPage() {
+    PageFrame {
+        SentraSectionHeading("DEVICE HEALTH","Diagnostics")
+        SentraPill("Local only",Color(0xFF53D6A0))
+        SentraInfoCard("Application state","This screen provides a privacy-safe diagnostic placeholder. It does not read message content, contacts or credentials.")
+        SentraInfoCard("Network state","No network permission or remote telemetry has been introduced by this UI layer.")
+        SentraInfoCard("Export & audit","Diagnostic export, event browsing and tamper-evident audit UI are not implemented.")
+        SentraInfoCard("Support","Capture only the minimum logs needed to diagnose a reproducible issue; review and redact before sharing.")
     }
 }
