@@ -102,7 +102,12 @@ class SentraNavigationUiTest {
         compose.onNodeWithText("LOCAL-FIRST POLICY").assertExists()
 
         compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText("Appearance").performClick()
+        val appearanceCard = compose.onNodeWithText("Appearance")
+        appearanceCard.assertExists()
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertHasClickAction()
+        appearanceCard.performClick()
         compose.onNodeWithText("AKI Fusion appearance").assertExists()
 
         compose.onNodeWithText("Settings").performClick()
