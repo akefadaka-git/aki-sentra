@@ -11,11 +11,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
@@ -110,6 +112,37 @@ class SentraNavigationUiTest {
         compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("Diagnostics").performClick()
         compose.onNodeWithText("Diagnostics").assertExists()
+    }
+
+    @Test
+    fun settingsAppearanceTransitionDiagnosticAfterPrivacyReturn() {
+        render(390)
+
+        compose.onNodeWithText("Settings")
+            .assertHasClickAction()
+            .performClick()
+        compose.onNodeWithText("Settings & preferences").assertExists()
+
+        compose.onNodeWithText("Privacy & data")
+            .assertHasClickAction()
+            .performClick()
+        compose.onNodeWithText("LOCAL-FIRST POLICY").assertExists()
+
+        compose.onNodeWithText("Settings")
+            .assertHasClickAction()
+            .performClick()
+        compose.onNodeWithText("Settings & preferences").assertExists()
+
+        val appearanceCard = compose.onNodeWithText("Appearance")
+        appearanceCard.assertExists()
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertHasClickAction()
+        appearanceCard.performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("AKI Fusion appearance").assertExists()
+        compose.onNodeWithText("DESIGN SYSTEM").assertExists()
     }
 
     @Test
