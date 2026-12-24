@@ -26,7 +26,7 @@ import com.aki.sentra.ui.theme.SentraTheme
 
 private enum class SentraPage(val title: String, val icon: String) {
     HOME("Home","home"), FAMILY("Family","family"), WORKSPACE("Workspace","workspace"),
-    CALLS("Calls","workspace"), MESSAGES("Messages","workspace"), VAULT("Sentra Vault","shield"),
+    CONTACTS("Contacts","family"), CALLS("Calls","workspace"), MESSAGES("Messages","workspace"), VAULT("Sentra Vault","shield"),
     IROKA("IROKA Intelligence","workspace"), SETTINGS("Settings","settings"),
     PERMISSIONS("Permissions","shield"), PRIVACY("Privacy & data","shield"),
     APPEARANCE("Appearance","settings"), LANGUAGE("Language","workspace"), DIAGNOSTICS("Diagnostics","workspace")
@@ -54,7 +54,7 @@ fun SentraApp(context: Context) {
                     if (!wide) NavigationBar(modifier=Modifier.testTag("sentra-bottom-navigation"), containerColor=colors.surface, tonalElevation=0.dp) {
                         primaryTabs.forEach { tab ->
                             NavigationBarItem(
-                                selected=page==tab || (tab==SentraPage.WORKSPACE && page in listOf(SentraPage.CALLS,SentraPage.MESSAGES,SentraPage.VAULT,SentraPage.IROKA)),
+                                selected=page==tab || (tab==SentraPage.WORKSPACE && page in listOf(SentraPage.CONTACTS,SentraPage.CALLS,SentraPage.MESSAGES,SentraPage.VAULT,SentraPage.IROKA)),
                                 onClick={ page=tab; searchOpen=false },
                                 icon={ SentraIcon(tab.icon, tint=if(page==tab) colors.primary else colors.onSurfaceVariant) },
                                 label={ Text(tab.title,fontSize=10.sp) }
@@ -91,6 +91,7 @@ fun SentraApp(context: Context) {
                                 SentraPage.HOME -> HomePage(open={page=it},notify={dialogTitle=it})
                                 SentraPage.FAMILY -> FamilyPage(notify={dialogTitle=it})
                                 SentraPage.WORKSPACE -> WorkspacePage(searchText,open={page=it})
+                                SentraPage.CONTACTS -> ContactsScreen(context=context)
                                 SentraPage.CALLS -> CapabilityPage("Smart calling","A focused calling workspace with owner-controlled integration boundaries.","NOT ACTIVE",listOf("No default-dialer role is requested.","No call screening, interception or recording is active.","Telecom integration requires a separately reviewed implementation."))
                                 SentraPage.MESSAGES -> CapabilityPage("Secure messages","A clear home for future owner-directed messaging tools.","NOT ACTIVE",listOf("No SMS provider access or message interception is active.","No message bodies are collected or archived.","Default SMS integration is not implemented."))
                                 SentraPage.VAULT -> CapabilityPage("Sentra Vault","A private-space experience designed around explicit owner control.","LOCKED · NOT IMPLEMENTED",listOf("Production vault storage and encryption are not implemented.","No biometric unlock, key lifecycle or recovery flow is active.","Do not store sensitive records in this preview."))
@@ -159,14 +160,14 @@ private fun FamilyPage(notify:(String)->Unit) {
 
 @Composable
 private fun WorkspacePage(query:String,open:(SentraPage)->Unit) {
-    val items=listOf(Triple(SentraPage.CALLS,"Smart calling","Telecom workspace · no call service active"),Triple(SentraPage.MESSAGES,"Secure messages","Messaging workspace · no SMS service active"),Triple(SentraPage.VAULT,"Sentra Vault","Protected records · locked preview"),Triple(SentraPage.IROKA,"IROKA Intelligence","Personal intelligence · offline"))
+    val items=listOf(Triple(SentraPage.CONTACTS,"Contacts","Device address book · permission required"),Triple(SentraPage.CALLS,"Smart calling","Telecom workspace · no call service active"),Triple(SentraPage.MESSAGES,"Secure messages","Messaging workspace · no SMS service active"),Triple(SentraPage.VAULT,"Sentra Vault","Protected records · locked preview"),Triple(SentraPage.IROKA,"IROKA Intelligence","Personal intelligence · offline"))
         .filter { query.isBlank() || it.second.contains(query,true) || it.third.contains(query,true) }
     PageFrame {
         SentraSectionHeading("ONE CONNECTED EXPERIENCE","Your workspace")
         Text("Choose a module. Each module reports its real implementation state; unavailable services are never simulated.",color=MaterialTheme.colorScheme.onSurfaceVariant)
         items.forEach { item ->
             val target=item.first
-            val state=when(target){SentraPage.VAULT->"LOCKED · NOT IMPLEMENTED";SentraPage.IROKA->"OFFLINE · NOT CONNECTED";else->"NOT ACTIVE"}
+            val state=when(target){SentraPage.CONTACTS->"DEVICE CONTACTS";SentraPage.VAULT->"LOCKED · NOT IMPLEMENTED";SentraPage.IROKA->"OFFLINE · NOT CONNECTED";else->"NOT ACTIVE"}
             SentraFeatureCard(item.second,item.third,if(target==SentraPage.VAULT)"shield" else "workspace",state){open(target)}
         }
         if(items.isEmpty()) SentraInfoCard("No matches","Try another search term.")
