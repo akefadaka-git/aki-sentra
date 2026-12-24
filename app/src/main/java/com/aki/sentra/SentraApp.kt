@@ -1,12 +1,14 @@
 package com.aki.sentra
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,17 +35,20 @@ private val primaryTabs = listOf(SentraPage.HOME, SentraPage.FAMILY, SentraPage.
 
 @Composable
 fun SentraApp(context: Context) {
-    var page by remember { mutableStateOf(SentraPage.HOME) }
+    var page by rememberSaveable { mutableStateOf(SentraPage.HOME) }
     var dark by remember { mutableStateOf(true) }
     var searchOpen by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     var dialogTitle by remember { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = page != SentraPage.HOME) { page = SentraPage.HOME }
 
     SentraTheme(dark=dark) {
         val colors = MaterialTheme.colorScheme
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 720.dp
             Scaffold(
+                contentWindowInsets=WindowInsets.safeDrawing,
                 containerColor=colors.background,
                 bottomBar={
                     if (!wide) NavigationBar(modifier=Modifier.testTag("sentra-bottom-navigation"), containerColor=colors.surface, tonalElevation=0.dp) {
@@ -64,7 +69,7 @@ fun SentraApp(context: Context) {
                             Box(contentAlignment=Alignment.Center) { Text("S",color=SentraFusion.Cyan,fontSize=25.sp,fontWeight=FontWeight.Black) }
                         }
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)) {
-                            Text(if(page in primaryTabs) "AKI SENTRA" else page.title,fontWeight=FontWeight.Bold,fontSize=17.sp,color=colors.onSurface)
+                            Text(if(page==SentraPage.HOME) "Dashboard" else if(page in primaryTabs) "AKI SENTRA" else page.title,fontWeight=FontWeight.Bold,fontSize=17.sp,color=colors.onSurface)
                             Text("YOUR LIFE. CONNECTED. PROTECTED.",color=colors.onSurfaceVariant,fontSize=8.sp,letterSpacing=1.1.sp)
                         }
                         IconButton(onClick={searchOpen=!searchOpen}, modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).semantics { contentDescription = "Search SENTRA workspace" }) { Text(if(searchOpen) "×" else "⌕",fontSize=25.sp,color=colors.primary) }

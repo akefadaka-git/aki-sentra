@@ -46,6 +46,14 @@ class SentraNavigationUiTest {
     }
 
     @Test
+    fun dashboardIsTheInitialRouteAndShowsSystemOverview() {
+        render(390)
+        compose.onNodeWithText("Dashboard").assertIsDisplayed()
+        compose.onNodeWithText("Your personal security space").assertIsDisplayed()
+        compose.onNodeWithText("SYSTEM OVERVIEW").assertExists()
+    }
+
+    @Test
     fun compactWidthUsesBottomNavigationAndWideWidthUsesNavigationRail() {
         render(390)
         compose.onNodeWithTag("sentra-bottom-navigation").assertExists()

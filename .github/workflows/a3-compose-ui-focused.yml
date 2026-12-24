@@ -6,6 +6,7 @@ on:
     paths:
       - app/src/androidTest/java/com/aki/sentra/SentraNavigationUiTest.kt
       - app/src/main/java/com/aki/sentra/SentraApp.kt
+      - app/src/main/java/com/aki/sentra/MainActivity.kt
       - app/build.gradle.kts
       - .github/workflows/a3-compose-ui-focused.yml
 
@@ -84,6 +85,20 @@ jobs:
             adb devices -l
             adb get-state
             gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.aki.sentra.SentraNavigationUiTest
+
+      - name: Assemble installable debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:assembleDebug
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aki-sentra-debug-apk-${{ github.sha }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload focused UI test reports
         if: always()
