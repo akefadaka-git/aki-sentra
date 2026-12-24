@@ -5,6 +5,7 @@ on:
     branches: [feat/a3.8-full-ui-navigation]
     paths:
       - app/src/androidTest/java/com/aki/sentra/SentraNavigationUiTest.kt
+      - app/src/main/java/com/aki/sentra/SentraApp.kt
       - app/build.gradle.kts
       - .github/workflows/a3-compose-ui-focused.yml
 
