@@ -146,8 +146,9 @@ jobs:
             adb devices -l | tee app/build/diagnostics/emulator-devices.txt
             adb get-state
             set +e
-            gradle --no-daemon :app:connectedDebugAndroidTest 2>&1 | tee app/build/diagnostics/instrumentation-console.log
-            TEST_STATUS=${PIPESTATUS[0]}
+            gradle --no-daemon :app:connectedDebugAndroidTest > app/build/diagnostics/instrumentation-console.log 2>&1
+            TEST_STATUS=$?
+            cat app/build/diagnostics/instrumentation-console.log
             set -e
             adb logcat -d -v threadtime > app/build/diagnostics/emulator-logcat.txt 2>&1 || true
             adb shell dumpsys activity activities > app/build/diagnostics/emulator-activities.txt 2>&1 || true
