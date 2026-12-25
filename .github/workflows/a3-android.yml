@@ -138,18 +138,66 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           pre-emulator-launch-script: adb kill-server || true; adb start-server; adb devices -l
           script: |
-            set -euo pipefail
-            mkdir -p app/build/diagnostics
-            adb devices -l | tee app/build/diagnostics/emulator-devices.txt
-            adb get-state
-            set +e
-            gradle --no-daemon :app:connectedDebugAndroidTest > app/build/diagnostics/instrumentation-console.log 2>&1
-            TEST_STATUS=$?
-            cat app/build/diagnostics/instrumentation-console.log
-            set -e
-            adb logcat -d -v threadtime > app/build/diagnostics/emulator-logcat.txt 2>&1 || true
-            adb shell dumpsys activity activities > app/build/diagnostics/emulator-activities.txt 2>&1 || true
-            adb shell dumpsys package com.aki.sentra > app/build/diagnostics/emulator-package.txt 2>&1 || true
+            # Use POSIX shell constructs: the action owns the script interpreter.
+            # Capture the Gradle exit code in an if-condition so errexit cannot
+            # terminate before TEST_STATUS is assigned.
+            set -eu
+            DIAG_DIR="app/build/diagnostics"
+            mkdir -p "$DIAG_DIR"
+            : > "$DIAG_DIR/instrumentation-console.log"
+            : > "$DIAG_DIR/emulator-readiness.log"
+
+            collect_diagnostics() {
+              adb devices -l > "$DIAG_DIR/emulator-devices.txt" 2>&1 || true
+              adb logcat -d -v threadtime > "$DIAG_DIR/emulator-logcat.txt" 2>&1 || true
+              adb shell dumpsys activity activities > "$DIAG_DIR/emulator-activities.txt" 2>&1 || true
+              adb shell dumpsys package com.aki.sentra > "$DIAG_DIR/emulator-package.txt" 2>&1 || true
+            }
+            trap collect_diagnostics EXIT
+
+            check_service() {
+              service_result="$(adb shell service check "$1" 2>&1)" || return 1
+              case "$service_result" in
+                *found*) return 0 ;;
+                *) return 1 ;;
+              esac
+            }
+
+            # The emulator action's boot wait is necessary but not sufficient:
+            # verify boot completion and Binder services before Gradle installs
+            # or launches the instrumentation APK.
+            READY=0
+            attempt=0
+            while [ "$attempt" -lt 120 ]; do
+              device_state="$(adb get-state 2>/dev/null || true)"
+              boot_complete="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              if [ "$device_state" = "device" ] &&
+                 [ "$boot_complete" = "1" ] &&
+                 check_service package &&
+                 check_service activity &&
+                 check_service settings &&
+                 adb shell cmd package list packages >/dev/null 2>&1 &&
+                 adb shell dumpsys activity activities >/dev/null 2>&1; then
+                READY=1
+                printf 'Emulator ready after %s checks; boot_completed=%s\n' "$attempt" "$boot_complete" | tee -a "$DIAG_DIR/emulator-readiness.log"
+                break
+              fi
+              printf 'Readiness check %s/120: device=%s boot_completed=%s\n' "$((attempt + 1))" "$device_state" "$boot_complete" >> "$DIAG_DIR/emulator-readiness.log"
+              attempt=$((attempt + 1))
+              sleep 5
+            done
+
+            if [ "$READY" -ne 1 ]; then
+              echo "Emulator did not reach a healthy state: required package/activity/settings services were not responsive." | tee -a "$DIAG_DIR/emulator-readiness.log"
+              exit 70
+            fi
+
+            if gradle --no-daemon :app:connectedDebugAndroidTest > "$DIAG_DIR/instrumentation-console.log" 2>&1; then
+              TEST_STATUS=0
+            else
+              TEST_STATUS=$?
+            fi
+            cat "$DIAG_DIR/instrumentation-console.log"
             exit "$TEST_STATUS"
 
       - name: Upload instrumentation diagnostics (JUnit, HTML and emulator logs)
@@ -164,6 +212,87 @@ jobs:
             app/build/test-results/connected/
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Verify mandatory instrumentation evidence
+        id: instrumentation_evidence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import re
+          import sys
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          results_dir = Path("app/build/outputs/androidTest-results/connected")
+          xml_paths = sorted(Path(p) for p in glob.glob(str(results_dir / "**/*.xml"), recursive=True))
+          if not xml_paths:
+              raise SystemExit("Missing instrumentation JUnit XML: no XML test reports were produced.")
+
+          test_count = failure_count = error_count = skipped_count = 0
+          for path in xml_paths:
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"Empty JUnit XML report: {path}")
+              try:
+                  root = ET.parse(path).getroot()
+              except ET.ParseError as exc:
+                  raise SystemExit(f"Malformed JUnit XML {path}: {exc}")
+              cases = list(root.iter("testcase"))
+              if not cases:
+                  raise SystemExit(f"JUnit XML contains no real test cases: {path}")
+              test_count += len(cases)
+              failure_count += sum(len(list(case.iter("failure"))) for case in cases)
+              error_count += sum(len(list(case.iter("error"))) for case in cases)
+              skipped_count += sum(len(list(case.iter("skipped"))) for case in cases)
+
+          html_path = Path("app/build/reports/androidTests/connected/debug/index.html")
+          if not html_path.is_file() or html_path.stat().st_size == 0:
+              raise SystemExit("Missing or empty instrumentation HTML report.")
+          html = html_path.read_text(encoding="utf-8", errors="replace")
+
+          def html_counter(counter_id):
+              pattern = (
+                  r'<div[^>]*id="' + re.escape(counter_id) +
+                  r'"[^>]*>\s*<div class="counter">\s*(\d+)\s*</div>'
+              )
+              match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
+              if not match:
+                  raise SystemExit(f"Instrumentation HTML is not a populated Gradle test report: missing {counter_id} counter.")
+              return int(match.group(1))
+
+          html_tests = html_counter("tests")
+          html_failures = html_counter("failures")
+          html_skipped = html_counter("skipped")
+          if not re.search(r"<tbody>\s*<tr>", html, re.IGNORECASE):
+              raise SystemExit("Instrumentation HTML has no rendered test-class rows.")
+          if html_tests != test_count:
+              raise SystemExit(f"JUnit/HTML test-count mismatch: JUnit={test_count}, HTML={html_tests}.")
+          if html_failures != failure_count + error_count or html_skipped != skipped_count:
+              raise SystemExit(
+                  f"JUnit/HTML outcome mismatch: JUnit failures+errors={failure_count + error_count}, "
+                  f"HTML failures={html_failures}; JUnit skipped={skipped_count}, HTML skipped={html_skipped}."
+              )
+
+          logcat_path = Path("app/build/diagnostics/emulator-logcat.txt")
+          if not logcat_path.is_file() or logcat_path.stat().st_size == 0:
+              raise SystemExit("Missing or empty emulator Logcat evidence.")
+          logcat = logcat_path.read_text(encoding="utf-8", errors="replace")
+          if not re.search(r"^\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d{3}\s+", logcat, re.MULTILINE):
+              raise SystemExit("Logcat file contains no timestamped Android log entries.")
+
+          if failure_count or error_count or skipped_count:
+              raise SystemExit(
+                  f"Instrumentation tests did not pass: tests={test_count}, "
+                  f"failures={failure_count}, errors={error_count}, skipped={skipped_count}."
+              )
+          print(
+              f"Mandatory instrumentation evidence verified: {test_count} JUnit test cases; "
+              "matching populated HTML report; timestamped emulator Logcat; "
+              "0 failures, 0 errors, 0 skipped."
+          )
+          PY
 
       - name: Verify migration instrumentation report
         id: migration_report
