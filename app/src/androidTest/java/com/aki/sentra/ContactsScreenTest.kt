@@ -3,7 +3,6 @@ package com.aki.sentra
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
