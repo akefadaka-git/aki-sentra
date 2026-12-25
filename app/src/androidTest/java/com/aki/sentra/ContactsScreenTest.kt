@@ -2,6 +2,7 @@ package com.aki.sentra
 
 import android.Manifest
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -32,27 +33,31 @@ class ContactsScreenTest {
         ui.grantRuntimePermission(context.packageName, Manifest.permission.WRITE_CONTACTS)
     }
 
-    @After fun revokePermissions() {
+    @After fun cleanUpManagedTestContacts() {
         try {
             AndroidContactsRepository(context).readAll()
                 .filter { it.sentraManaged && it.name.startsWith("SENTRA Contact Test") }
                 .forEach { AndroidContactsRepository(context).delete(it) }
         } catch (_: Exception) { }
-        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
-        ui.revokeRuntimePermission(context.packageName, Manifest.permission.READ_CONTACTS)
-        ui.revokeRuntimePermission(context.packageName, Manifest.permission.WRITE_CONTACTS)
     }
 
+    private fun contextWithoutPermission(permissionToDeny: String): Context =
+        object : ContextWrapper(context) {
+            override fun checkSelfPermission(permission: String): Int =
+                if (permission == permissionToDeny) PackageManager.PERMISSION_DENIED
+                else super.checkSelfPermission(permission)
+        }
+
     @Test fun missingReadPermissionShowsExplicitPermissionGate() {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.revokeRuntimePermission(context.packageName, Manifest.permission.READ_CONTACTS)
-        compose.setContent { ContactsScreen(context) }
+        val permissionContext = contextWithoutPermission(Manifest.permission.READ_CONTACTS)
+        compose.setContent { ContactsScreen(permissionContext) }
         compose.onNodeWithText("Contacts permission required").assertIsDisplayed()
         compose.onNodeWithText("Allow contacts access").assertIsDisplayed()
     }
 
     @Test fun missingWritePermissionBlocksMutations() {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.revokeRuntimePermission(context.packageName, Manifest.permission.WRITE_CONTACTS)
-        compose.setContent { ContactsScreen(context) }
+        val permissionContext = contextWithoutPermission(Manifest.permission.WRITE_CONTACTS)
+        compose.setContent { ContactsScreen(permissionContext) }
         compose.onNodeWithText("Contacts permission required").assertIsDisplayed()
         compose.onNodeWithTag("contacts-create").assertIsNotEnabled()
     }
