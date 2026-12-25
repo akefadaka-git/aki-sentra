@@ -44,7 +44,7 @@ class AndroidContactsRepository(context: Context) : ContactsRepository {
 
     override fun create(name: String, phone: String, email: String): Long {
         require(name.isNotBlank()) { "A contact name is required." }
-        val operations = mutableListOf<ContentProviderOperation>()
+        val operations = arrayListOf<ContentProviderOperation>()
         operations += ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
             .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
             .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
@@ -74,7 +74,7 @@ class AndroidContactsRepository(context: Context) : ContactsRepository {
             ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE
         )
         val placeholders = types.joinToString(",") { "?" }
-        val operations = mutableListOf<ContentProviderOperation>()
+        val operations = arrayListOf<ContentProviderOperation>()
         operations += ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI)
             .withSelection(
                 ContactsContract.Data.RAW_CONTACT_ID + "=? AND " + ContactsContract.Data.MIMETYPE + " IN (" + placeholders + ")",
@@ -95,7 +95,7 @@ class AndroidContactsRepository(context: Context) : ContactsRepository {
         check(deleted > 0) { "The local SENTRA contact could not be deleted." }
     }
 
-    private fun appendFields(ops: MutableList<ContentProviderOperation>, rawId: Long, name: String, phone: String, email: String, backRef: Boolean) {
+    private fun appendFields(ops: ArrayList<ContentProviderOperation>, rawId: Long, name: String, phone: String, email: String, backRef: Boolean) {
         fun add(mime: String, fill: (ContentProviderOperation.Builder) -> Unit) {
             val builder = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
             if (backRef) builder.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
