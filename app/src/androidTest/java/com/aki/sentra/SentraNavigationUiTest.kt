@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -88,7 +89,7 @@ class SentraNavigationUiTest {
 
         compose.onNodeWithText("Smart calling").assertExists()
         compose.onNodeWithText("Secure messages").assertExists()
-        compose.onNodeWithText("NOT ACTIVE").assertCountEquals(2)
+        compose.onAllNodesWithText("NOT ACTIVE").assertCountEquals(2)
 
         compose.onNodeWithText("Workspace").performClick()
         compose.onNodeWithText("Sentra Vault").performClick()
