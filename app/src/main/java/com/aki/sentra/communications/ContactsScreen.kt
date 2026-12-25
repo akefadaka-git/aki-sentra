@@ -3,174 +3,171 @@ package com.aki.sentra
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-
-private data class DeviceContact(
-    val id: Long,
-    val lookupKey: String,
-    val name: String,
-    val phone: String?
-)
+import com.aki.sentra.communications.AndroidContactsRepository
+import com.aki.sentra.communications.ContactRecord
+import com.aki.sentra.communications.ContactsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-fun ContactsScreen(context: Context) {
+fun ContactsScreen(context: Context, repository: ContactsRepository = remember(context) { AndroidContactsRepository(context) }) {
     val lifecycleOwner = LocalLifecycleOwner.current
-    var contacts by remember { mutableStateOf(emptyList<DeviceContact>()) }
-    var query by remember { mutableStateOf("") }
-    var hasPermission by remember {
-        mutableStateOf(context.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED)
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasPermission = granted
-        if (granted) contacts = readDeviceContacts(context)
-    }
+    val scope = rememberCoroutineScope()
+    var contacts by remember { mutableStateOf(emptyList<ContactRecord>()) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var readAllowed by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) }
+    var writeAllowed by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<ContactRecord?>(null) }
+    var editorOpen by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<ContactRecord?>(null) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var phone by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
 
     fun refresh() {
-        hasPermission = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        contacts = if (hasPermission) readDeviceContacts(context) else emptyList()
+        readAllowed = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        writeAllowed = context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        if (!readAllowed) { contacts = emptyList(); return }
+        scope.launch {
+            loading = true
+            error = null
+            try { contacts = withContext(Dispatchers.IO) { repository.readAll() } }
+            catch (_: SecurityException) { contacts = emptyList(); error = "Android denied Contacts access. Review permissions and try again." }
+            catch (failure: Exception) { error = failure.message ?: "Contacts could not be loaded. Try again." }
+            finally { loading = false }
+        }
     }
 
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
     DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) refresh()
-        }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refresh() }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(Unit) { refresh() }
 
     val visible = contacts.filter {
-        query.isBlank() || it.name.contains(query, true) || it.phone.orEmpty().contains(query)
+        query.isBlank() || it.name.contains(query, true) || it.phone.orEmpty().contains(query, true) || it.email.orEmpty().contains(query, true)
     }
-
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("CONTACTS", color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        Text("Your people, managed on this device", style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold)
-        OutlinedTextField(
-            value = query, onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Search contacts") }
-        )
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("CONTACTS", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text("Your people, managed on this device", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth().testTag("contacts-search"), singleLine = true, label = { Text("Search contacts") })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = {
-                context.startActivity(Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI))
-            }, modifier = Modifier.weight(1f)) { Text("Create contact") }
-            OutlinedButton(onClick = { refresh() }) { Text("Refresh") }
+            Button(enabled = readAllowed && writeAllowed, onClick = {
+                editing = null; name = ""; phone = ""; email = ""; editorOpen = true
+            }, modifier = Modifier.weight(1f).testTag("contacts-create")) { Text("Create contact") }
+            OutlinedButton(onClick = ::refresh, enabled = !loading) { Text("Refresh") }
         }
-        if (!hasPermission) {
-            Card {
+        if (!readAllowed || !writeAllowed) {
+            Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Contacts permission required", fontWeight = FontWeight.SemiBold)
-                    Text("SENTRA reads contacts only after you grant Android's READ_CONTACTS permission. Creating and editing are handled by the Android Contacts app.")
-                    Button(onClick = { permissionLauncher.launch(Manifest.permission.READ_CONTACTS) }) {
-                        Text("Allow contacts access")
-                    }
+                    Text("SENTRA needs Android READ_CONTACTS and WRITE_CONTACTS permissions to display and manage your address book. Access is requested only after you choose to enable it.")
+                    Button(onClick = { permissionLauncher.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)) }) { Text("Allow contacts access") }
+                }
+            }
+        } else if (loading) CircularProgressIndicator()
+        else if (error != null) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Contacts unavailable", fontWeight = FontWeight.SemiBold)
+                    Text(error.orEmpty())
+                    OutlinedButton(onClick = ::refresh) { Text("Try again") }
                 }
             }
         } else if (visible.isEmpty()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (contacts.isEmpty()) "No contacts found" else "No matching contacts",
-                        fontWeight = FontWeight.SemiBold)
-                    Text(if (contacts.isEmpty()) "Create a contact to add someone to your device address book."
-                        else "Try another name or phone number.")
+                    Text(if (contacts.isEmpty()) "No contacts found" else "No matching contacts", fontWeight = FontWeight.SemiBold)
+                    Text(if (contacts.isEmpty()) "Create a contact to add someone to your device address book." else "Try another name, phone number or email address.")
                 }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(visible, key = { it.id }) { contact ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(contact.name, fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.titleMedium)
-                            Text(contact.phone ?: "No phone number",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(contact.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                            Text(contact.phone ?: contact.email ?: "No phone number or email", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
-                                    enabled = !contact.phone.isNullOrBlank(),
-                                    onClick = {
-                                        context.startActivity(Intent(Intent.ACTION_DIAL,
-                                            Uri.fromParts("tel", contact.phone, null)))
-                                    }
-                                ) { Text("Call") }
+                                OutlinedButton(enabled = !contact.phone.isNullOrBlank(), onClick = {
+                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", contact.phone, null)))
+                                }) { Text("Call") }
                                 OutlinedButton(onClick = {
-                                    val uri = ContactsContract.Contacts.getLookupUri(contact.id, contact.lookupKey)
-                                    context.startActivity(Intent(Intent.ACTION_EDIT, uri))
+                                    editing = contact; name = contact.name; phone = contact.phone.orEmpty(); email = contact.email.orEmpty(); editorOpen = true
                                 }) { Text("Edit") }
-                                TextButton(onClick = {
-                                    val uri = ContactsContract.Contacts.getLookupUri(contact.id, contact.lookupKey)
-                                    context.startActivity(Intent(Intent.ACTION_DELETE, uri))
-                                }) { Text("Delete") }
+                                TextButton(enabled = contact.sentraManaged, onClick = { deleting = contact }) { Text("Delete") }
                             }
+                            if (!contact.sentraManaged) Text("Managed by another device account. SENTRA will not alter or delete synced records.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             }
         }
-        Text("Privacy: contact data is queried from Android's local Contacts Provider. SENTRA does not upload or archive this list.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall)
+        Text("Privacy: contacts are read and written through Android's local Contacts Provider. SENTRA does not upload, sync or archive this list.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
-}
 
-private fun readDeviceContacts(context: Context): List<DeviceContact> {
-    val result = mutableListOf<DeviceContact>()
-    val resolver = context.contentResolver
-    val projection = arrayOf(
-        ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
-        ContactsContract.Contacts.LOOKUP_KEY,
-        ContactsContract.Contacts.DISPLAY_NAME,
-        ContactsContract.CommonDataKinds.Phone.NUMBER
+    if (editorOpen) AlertDialog(
+        onDismissRequest = { editorOpen = false },
+        title = { Text(if (editing == null) "Create contact" else "Edit contact") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true)
+            OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone") }, singleLine = true)
+            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true)
+        } },
+        confirmButton = { Button(enabled = name.isNotBlank() && !loading, onClick = {
+            val target = editing; val newName = name; val newPhone = phone; val newEmail = email
+            scope.launch {
+                loading = true; error = null
+                try {
+                    withContext(Dispatchers.IO) {
+                        if (target == null) repository.create(newName, newPhone, newEmail)
+                        else repository.update(target, newName, newPhone, newEmail)
+                    }
+                    editorOpen = false
+                    refresh()
+                } catch (failure: Exception) { error = failure.message ?: "The contact could not be saved." }
+                finally { loading = false }
+            }
+        }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("Cancel") } }
     )
-    resolver.query(
-        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-        projection, null, null,
-        "${ContactsContract.Contacts.DISPLAY_NAME} COLLATE NOCASE ASC"
-    )?.use { cursor ->
-        val idIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
-        val lookupIndex = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.LOOKUP_KEY)
-        val nameIndex = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME)
-        val phoneIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
-        val seen = mutableSetOf<Long>()
-        while (cursor.moveToNext()) {
-            val id = cursor.getLong(idIndex)
-            if (seen.add(id)) result += DeviceContact(
-                id = id,
-                lookupKey = cursor.getString(lookupIndex).orEmpty(),
-                name = cursor.getString(nameIndex).orEmpty().ifBlank { "Unnamed contact" },
-                phone = cursor.getString(phoneIndex)
-            )
-        }
-    }
-    return result
+
+    deleting?.let { target -> AlertDialog(
+        onDismissRequest = { deleting = null },
+        title = { Text("Delete local SENTRA contact?") },
+        text = { Text("This removes only the SENTRA-managed device-local record. Other synced or account-owned contact records are not changed.") },
+        confirmButton = { Button(modifier = Modifier.testTag("contacts-delete-confirm"), onClick = {
+            scope.launch {
+                loading = true; error = null
+                try { withContext(Dispatchers.IO) { repository.delete(target) }; deleting = null; refresh() }
+                catch (failure: Exception) { error = failure.message ?: "The contact could not be deleted." }
+                finally { loading = false }
+            }
+        }) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }
+    ) }
 }
