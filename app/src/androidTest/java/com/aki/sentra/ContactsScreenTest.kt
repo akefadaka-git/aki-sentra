@@ -93,7 +93,7 @@ class ContactsScreenTest {
                     val contactId = cursor.getLong(1)
                     Log.i(
                         "SENTRA_CONTACT_DIAG",
-                        "$label rawId=$rawId contactId=$contactId accountName=${cursor.getString(2)} accountType=${cursor.getString(3)} sourceId=${cursor.getString(4)}"
+                        "$label rawId=$rawId contactId=$contactId accountName=${cursor.getString(2)} accountType=${cursor.getString(3)} sourceMarkerMatches=${cursor.getString(4).orEmpty().startsWith("aki-sentra:")}"
                     )
                     resolver.query(
                         ContactsContract.Data.CONTENT_URI,
@@ -110,7 +110,7 @@ class ContactsScreenTest {
                         while (data.moveToNext()) {
                             Log.i(
                                 "SENTRA_CONTACT_DIAG",
-                                "data rawId=${data.getLong(0)} mime=${data.getString(1)} data1=${data.getString(2)} data2=${data.getString(3)}"
+                                "data rawId=${data.getLong(0)} mime=${data.getString(1)} requestedNameMatches=${data.getString(2) == displayName} valueRowPresent=${data.getString(2) != null}"
                             )
                         }
                     }
@@ -128,13 +128,7 @@ class ContactsScreenTest {
             }
         } else {
             Log.i("SENTRA_CONTACT_DIAG", "No aggregate row matched the created display name.")
-        }
-        dumpRawRows(
-            ContactsContract.RawContacts.SOURCE_ID + " LIKE ?",
-            arrayOf("aki-sentra:%"),
-            "marker-matched"
-        )
-        val ownershipLookup = aggregateIds.mapNotNull { id ->
+        }\nval ownershipLookup = aggregateIds.mapNotNull { id ->
             resolver.query(
                 ContactsContract.RawContacts.CONTENT_URI,
                 arrayOf(ContactsContract.RawContacts._ID),
