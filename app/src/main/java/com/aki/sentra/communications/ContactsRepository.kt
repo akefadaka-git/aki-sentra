@@ -159,7 +159,7 @@ class AndroidContactsRepository(context: Context) : ContactsRepository {
                 val sourceId = cursor.getString(1)
                 val aggregateId = cursor.getLong(2)
                 Log.i(EDIT_TRACE_TAG,
-                    "raw lookup row rawContactId=$rawId aggregateContactId=$aggregateId sourceMarkerMatches=${sourceId.startsWith(marker)}")
+                    "raw lookup row rawContactId=$rawId aggregateContactId=$aggregateId sourceId=$sourceId sourceMarkerMatches=${sourceId.startsWith(marker)}")
                 rawId
             }
         }
