@@ -185,7 +185,10 @@ class ContactsScreenTest {
         compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
         logCreatedContactProviderState("SENTRA Contact Test")
-        assertTrue(repository.readAll().any { it.name == "SENTRA Contact Test" && it.sentraManaged })
+        val createdRecord = repository.readAll().firstOrNull { it.name == "SENTRA Contact Test" && it.sentraManaged }
+        Log.i("SENTRA_CONTACT_DIAG", "readAll after create candidateId=" + (createdRecord?.id ?: "NONE") +
+            " lookupKey=" + (createdRecord?.lookupKey ?: "NONE") + " sentraManaged=" + (createdRecord?.sentraManaged ?: false))
+        assertNotNull(createdRecord)
 
         compose.onNodeWithTag("contacts-search").performTextInput("SENTRA Contact")
         compose.onNodeWithText("SENTRA Contact Test").assertIsDisplayed()
@@ -195,7 +198,16 @@ class ContactsScreenTest {
         compose.onNodeWithText("Name").performTextInput("SENTRA Contact Updated")
         compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
-        assertTrue(repository.readAll().any { it.name == "SENTRA Contact Updated" })
+        logCreatedContactProviderState("SENTRA Contact Updated")
+        val afterUpdate = repository.readAll()
+        val sameAggregateId = afterUpdate.filter { it.id == createdRecord!!.id }
+        val updatedByName = afterUpdate.filter { it.name == "SENTRA Contact Updated" }
+        Log.i("SENTRA_CONTACT_DIAG", "readAll after update originalAggregateId=" + createdRecord.id +
+            " sameAggregateRows=" + sameAggregateId.size +
+            " sameAggregateManaged=" + sameAggregateId.any { it.sentraManaged } +
+            " updatedNameRows=" + updatedByName.size +
+            " updatedNameIds=" + updatedByName.map { it.id })
+        assertTrue(updatedByName.isNotEmpty())
 
         compose.onNodeWithText("Delete").performClick()
         compose.onNodeWithText("Delete local SENTRA contact?").assertIsDisplayed()
