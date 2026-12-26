@@ -128,7 +128,9 @@ class ContactsScreenTest {
             }
         } else {
             Log.i("SENTRA_CONTACT_DIAG", "No aggregate row matched the created display name.")
-        }\nval ownershipLookup = aggregateIds.mapNotNull { id ->
+        }
+
+        val ownershipLookup = aggregateIds.mapNotNull { id ->
             resolver.query(
                 ContactsContract.RawContacts.CONTENT_URI,
                 arrayOf(ContactsContract.RawContacts._ID),
@@ -182,7 +184,7 @@ class ContactsScreenTest {
         val createdRecord = repository.readAll().firstOrNull { it.name == "SENTRA Contact Test" && it.sentraManaged }
         Log.i("SENTRA_CONTACT_DIAG", "readAll after create candidateId=" + (createdRecord?.id ?: "NONE") +
             " lookupKey=" + (createdRecord?.lookupKey ?: "NONE") + " sentraManaged=" + (createdRecord?.sentraManaged ?: false))
-        assertNotNull(createdRecord)
+        val created = requireNotNull(createdRecord) { "Created SENTRA-managed contact was not returned by readAll()" }
 
         compose.onNodeWithTag("contacts-search").performTextInput("SENTRA Contact")
         compose.onNodeWithText("SENTRA Contact Test").assertIsDisplayed()
@@ -194,9 +196,9 @@ class ContactsScreenTest {
         compose.waitForIdle()
         logCreatedContactProviderState("SENTRA Contact Updated")
         val afterUpdate = repository.readAll()
-        val sameAggregateId = afterUpdate.filter { it.id == createdRecord!!.id }
+        val sameAggregateId = afterUpdate.filter { it.id == created.id }
         val updatedByName = afterUpdate.filter { it.name == "SENTRA Contact Updated" }
-        Log.i("SENTRA_CONTACT_DIAG", "readAll after update originalAggregateId=" + createdRecord.id +
+        Log.i("SENTRA_CONTACT_DIAG", "readAll after update originalAggregateId=" + created.id +
             " sameAggregateRows=" + sameAggregateId.size +
             " sameAggregateManaged=" + sameAggregateId.any { it.sentraManaged } +
             " updatedNameRows=" + updatedByName.size +
