@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
+import android.provider.ContactsContract
+import android.util.Log
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -48,6 +50,103 @@ class ContactsScreenTest {
                 else super.checkSelfPermission(permission)
         }
 
+
+    /**
+     * Temporary provider-state probe. Logs only the synthetic SENTRA test contact
+     * and its raw/data rows so SOURCE_ID persistence can be distinguished from
+     * aggregate-contact and ownership-query behavior.
+     */
+    private fun logCreatedContactProviderState(displayName: String) {
+        val resolver = context.contentResolver
+        val aggregateIds = mutableListOf<Long>()
+        resolver.query(
+            ContactsContract.Contacts.CONTENT_URI,
+            arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME),
+            ContactsContract.Contacts.DISPLAY_NAME + "=?",
+            arrayOf(displayName),
+            null
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(0)
+                aggregateIds += id
+                Log.i("SENTRA_CONTACT_DIAG", "aggregate id=$id lookupKey=${cursor.getString(1)} name=${cursor.getString(2)}")
+            }
+        }
+        Log.i("SENTRA_CONTACT_DIAG", "aggregateMatches=${aggregateIds.size} name=$displayName")
+
+        fun dumpRawRows(selection: String?, args: Array<String>?, label: String) {
+            resolver.query(
+                ContactsContract.RawContacts.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.RawContacts._ID,
+                    ContactsContract.RawContacts.CONTACT_ID,
+                    ContactsContract.RawContacts.ACCOUNT_NAME,
+                    ContactsContract.RawContacts.ACCOUNT_TYPE,
+                    ContactsContract.RawContacts.SOURCE_ID
+                ),
+                selection,
+                args,
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val rawId = cursor.getLong(0)
+                    val contactId = cursor.getLong(1)
+                    Log.i(
+                        "SENTRA_CONTACT_DIAG",
+                        "$label rawId=$rawId contactId=$contactId accountName=${cursor.getString(2)} accountType=${cursor.getString(3)} sourceId=${cursor.getString(4)}"
+                    )
+                    resolver.query(
+                        ContactsContract.Data.CONTENT_URI,
+                        arrayOf(
+                            ContactsContract.Data.RAW_CONTACT_ID,
+                            ContactsContract.Data.MIMETYPE,
+                            ContactsContract.Data.DATA1,
+                            ContactsContract.Data.DATA2
+                        ),
+                        ContactsContract.Data.RAW_CONTACT_ID + "=?",
+                        arrayOf(rawId.toString()),
+                        null
+                    )?.use { data ->
+                        while (data.moveToNext()) {
+                            Log.i(
+                                "SENTRA_CONTACT_DIAG",
+                                "data rawId=${data.getLong(0)} mime=${data.getString(1)} data1=${data.getString(2)} data2=${data.getString(3)}"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (aggregateIds.isNotEmpty()) {
+            aggregateIds.forEach { id ->
+                dumpRawRows(
+                    ContactsContract.RawContacts.CONTACT_ID + "=?",
+                    arrayOf(id.toString()),
+                    "aggregate-linked"
+                )
+            }
+        } else {
+            Log.i("SENTRA_CONTACT_DIAG", "No aggregate row matched the created display name.")
+        }
+        dumpRawRows(
+            ContactsContract.RawContacts.SOURCE_ID + " LIKE ?",
+            arrayOf("aki-sentra:%"),
+            "marker-matched"
+        )
+        val ownershipLookup = aggregateIds.mapNotNull { id ->
+            resolver.query(
+                ContactsContract.RawContacts.CONTENT_URI,
+                arrayOf(ContactsContract.RawContacts._ID),
+                ContactsContract.RawContacts.CONTACT_ID + "=? AND " +
+                    ContactsContract.RawContacts.SOURCE_ID + " LIKE ?",
+                arrayOf(id.toString(), "aki-sentra:%"),
+                null
+            )?.use { if (it.moveToFirst()) it.getLong(0) else null }
+        }
+        Log.i("SENTRA_CONTACT_DIAG", "existingOwnershipLookupRawIds=$ownershipLookup")
+    }
+
     @Test fun missingReadPermissionShowsExplicitPermissionGate() {
         val permissionContext = contextWithoutPermission(Manifest.permission.READ_CONTACTS)
         compose.setContent { ContactsScreen(permissionContext) }
@@ -85,6 +184,7 @@ class ContactsScreenTest {
         compose.onNodeWithText("Email").performTextInput("sentra-test@example.test")
         compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
+        logCreatedContactProviderState("SENTRA Contact Test")
         assertTrue(repository.readAll().any { it.name == "SENTRA Contact Test" && it.sentraManaged })
 
         compose.onNodeWithTag("contacts-search").performTextInput("SENTRA Contact")
