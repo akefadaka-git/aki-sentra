@@ -2,9 +2,8 @@ name: A3 Android foundation
 
 on:
   push:
-    branches: [feat/a3-android-foundation, chore/a3-lint-remediation]
-  workflow_dispatch:
-
+    branches: [feat/a3-android-foundation, chore/a3-lint-remediation, feat/a3.8-full-ui-navigation]
+  
 permissions:
   contents: read
 
@@ -99,7 +98,7 @@ jobs:
         run: gradle --no-daemon :app:lintDebug
 
       - name: Record unit and lint outcomes
-        if: always()
+        if: success()
         shell: bash
         run: |
           {
@@ -138,15 +137,105 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           pre-emulator-launch-script: adb kill-server || true; adb start-server; adb devices -l
-          script: |
-            set -euo pipefail
-            adb devices -l
-            adb get-state
-            gradle --no-daemon :app:connectedDebugAndroidTest
+          script: bash .github/scripts/run-a3-instrumentation.sh
+
+      - name: Upload instrumentation diagnostics (JUnit, HTML and emulator logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3-instrumentation-diagnostics
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+            app/build/diagnostics/
+            app/build/test-results/connected/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Verify mandatory instrumentation evidence
+        id: instrumentation_evidence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import re
+          import sys
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          results_dir = Path("app/build/outputs/androidTest-results/connected")
+          xml_paths = sorted(Path(p) for p in glob.glob(str(results_dir / "**/*.xml"), recursive=True))
+          if not xml_paths:
+              raise SystemExit("Missing instrumentation JUnit XML: no XML test reports were produced.")
+
+          test_count = failure_count = error_count = skipped_count = 0
+          for path in xml_paths:
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"Empty JUnit XML report: {path}")
+              try:
+                  root = ET.parse(path).getroot()
+              except ET.ParseError as exc:
+                  raise SystemExit(f"Malformed JUnit XML {path}: {exc}")
+              cases = list(root.iter("testcase"))
+              if not cases:
+                  raise SystemExit(f"JUnit XML contains no real test cases: {path}")
+              test_count += len(cases)
+              failure_count += sum(len(list(case.iter("failure"))) for case in cases)
+              error_count += sum(len(list(case.iter("error"))) for case in cases)
+              skipped_count += sum(len(list(case.iter("skipped"))) for case in cases)
+
+          html_path = Path("app/build/reports/androidTests/connected/debug/index.html")
+          if not html_path.is_file() or html_path.stat().st_size == 0:
+              raise SystemExit("Missing or empty instrumentation HTML report.")
+          html = html_path.read_text(encoding="utf-8", errors="replace")
+
+          def html_counter(counter_id):
+              pattern = (
+                  r'<div[^>]*id="' + re.escape(counter_id) +
+                  r'"[^>]*>\s*<div class="counter">\s*(\d+)\s*</div>'
+              )
+              match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
+              if not match:
+                  raise SystemExit(f"Instrumentation HTML is not a populated Gradle test report: missing {counter_id} counter.")
+              return int(match.group(1))
+
+          html_tests = html_counter("tests")
+          html_failures = html_counter("failures")
+          html_skipped = html_counter("skipped")
+          if not re.search(r"<tbody>\s*<tr>", html, re.IGNORECASE):
+              raise SystemExit("Instrumentation HTML has no rendered test-class rows.")
+          if html_tests != test_count:
+              raise SystemExit(f"JUnit/HTML test-count mismatch: JUnit={test_count}, HTML={html_tests}.")
+          if html_failures != failure_count + error_count or html_skipped != skipped_count:
+              raise SystemExit(
+                  f"JUnit/HTML outcome mismatch: JUnit failures+errors={failure_count + error_count}, "
+                  f"HTML failures={html_failures}; JUnit skipped={skipped_count}, HTML skipped={html_skipped}."
+              )
+
+          logcat_path = Path("app/build/diagnostics/emulator-logcat.txt")
+          if not logcat_path.is_file() or logcat_path.stat().st_size == 0:
+              raise SystemExit("Missing or empty emulator Logcat evidence.")
+          logcat = logcat_path.read_text(encoding="utf-8", errors="replace")
+          if not re.search(r"^\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d{3}\s+", logcat, re.MULTILINE):
+              raise SystemExit("Logcat file contains no timestamped Android log entries.")
+
+          if failure_count or error_count or skipped_count:
+              raise SystemExit(
+                  f"Instrumentation tests did not pass: tests={test_count}, "
+                  f"failures={failure_count}, errors={error_count}, skipped={skipped_count}."
+              )
+          print(
+              f"Mandatory instrumentation evidence verified: {test_count} JUnit test cases; "
+              "matching populated HTML report; timestamped emulator Logcat; "
+              "0 failures, 0 errors, 0 skipped."
+          )
+          PY
 
       - name: Verify migration instrumentation report
         id: migration_report
-        if: always() && steps.instrumentation.outcome == 'success'
+        if: success() && steps.instrumentation.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -156,14 +245,14 @@ jobs:
           echo "Migration instrumentation report verified."
 
       - name: Record migration report status
-        if: always()
+        if: success()
         shell: bash
         run: |
           echo "- Migration instrumentation report: ${{ steps.migration_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify owner-control instrumentation report
         id: owner_control_report
-        if: always() && steps.instrumentation.outcome == 'success'
+        if: success() && steps.instrumentation.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -174,7 +263,7 @@ jobs:
 
       - name: Verify retention deletion instrumentation report
         id: retention_report
-        if: always() && steps.instrumentation.outcome == 'success'
+        if: success() && steps.instrumentation.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -197,7 +286,7 @@ jobs:
           echo "Retention deletion instrumentation report verified."
 
       - name: Record instrumentation report status
-        if: always()
+        if: success()
         shell: bash
         run: |
           echo "- Owner-control instrumentation report: ${{ steps.owner_control_report.outcome }}" >> "$GITHUB_STEP_SUMMARY"
@@ -205,12 +294,12 @@ jobs:
 
       - name: Assemble debug APK
         id: assemble_apk
-        if: always() && steps.exact_sha.outcome == 'success'
+        if: success() && steps.exact_sha.outcome == 'success'
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Generate and verify APK checksum
         id: apk_checksum
-        if: always() && steps.assemble_apk.outcome == 'success'
+        if: success() && steps.assemble_apk.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -221,14 +310,14 @@ jobs:
           sha256sum --check "$CHECKSUM"
 
       - name: Record APK checksum status
-        if: always()
+        if: success()
         shell: bash
         run: |
           echo "- APK checksum generation and verification: ${{ steps.apk_checksum.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Generate and verify build identity
         id: build_identity
-        if: always() && steps.assemble_apk.outcome == 'success'
+        if: success() && steps.assemble_apk.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -238,13 +327,13 @@ jobs:
           grep -Fx "workflow_run=$GITHUB_RUN_ID" "$IDENTITY"
 
       - name: Record build identity status
-        if: always()
+        if: success()
         shell: bash
         run: |
           echo "- Build identity generation and verification: ${{ steps.build_identity.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload instrumentation, APK and checksum evidence
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: a3-instrumentation-apk-evidence
@@ -260,7 +349,7 @@ jobs:
   security-assurance:
     name: Full-history secret scan
     needs: android
-    if: always()
+    if: success()
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -299,7 +388,7 @@ jobs:
           PY
 
       - name: Record security assurance result
-        if: always()
+        if: success()
         shell: bash
         run: |
           {
@@ -312,7 +401,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload independent security evidence
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: a3-security-assurance

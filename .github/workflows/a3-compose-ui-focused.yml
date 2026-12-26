@@ -1,0 +1,108 @@
+name: A3.8 focused Compose UI acceptance
+
+on:
+  push:
+    branches: [feat/a3.8-full-ui-navigation]
+    paths:
+      - app/src/androidTest/java/com/aki/sentra/SentraNavigationUiTest.kt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a3-compose-ui-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compose-ui:
+    name: Focused Compose UI instrumentation
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      ANDROID_HOME: /Users/runner/Library/Android/sdk
+      ANDROID_SDK_ROOT: /Users/runner/Library/Android/sdk
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+
+      - name: Verify exact checkout SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+          echo "Validated SHA: $(git rev-parse HEAD)"
+
+      - name: Install only required Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
+          "$SDKMANAGER" --install \
+            platform-tools emulator \
+            "platforms;android-35" \
+            "platforms;android-37.1" \
+            "build-tools;36.0.0" \
+            "system-images;android-35;default;x86_64"
+
+      - name: Run only SENTRA Compose UI acceptance tests
+        id: compose_ui
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 4096M
+          emulator-boot-timeout: 1200
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -euo pipefail
+            adb devices -l
+            adb get-state
+            gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.aki.sentra.SentraNavigationUiTest
+
+      - name: Assemble installable debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:assembleDebug
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aki-sentra-debug-apk-${{ github.sha }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload focused UI test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3-compose-ui-junit-${{ github.sha }}
+          path: |
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+          if-no-files-found: warn
+          retention-days: 30
