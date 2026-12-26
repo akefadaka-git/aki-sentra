@@ -130,6 +130,72 @@ class ContactsScreenTest {
             Log.i("SENTRA_CONTACT_DIAG", "No aggregate row matched the created display name.")
         }
 
+        val markerRawRows = mutableListOf<Pair<Long, Long>>()
+        resolver.query(
+            ContactsContract.RawContacts.CONTENT_URI,
+            arrayOf(
+                ContactsContract.RawContacts._ID,
+                ContactsContract.RawContacts.CONTACT_ID,
+                ContactsContract.RawContacts.ACCOUNT_NAME,
+                ContactsContract.RawContacts.ACCOUNT_TYPE,
+                ContactsContract.RawContacts.SOURCE_ID
+            ),
+            ContactsContract.RawContacts.SOURCE_ID + " LIKE ?",
+            arrayOf("aki-sentra:%"),
+            null
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val rawId = cursor.getLong(0)
+                val aggregateId = cursor.getLong(1)
+                val sourceMatches = cursor.getString(4).orEmpty().startsWith("aki-sentra:")
+                var syntheticNameMatches = false
+                var dataRows = 0
+                resolver.query(
+                    ContactsContract.Data.CONTENT_URI,
+                    arrayOf(ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1),
+                    ContactsContract.Data.RAW_CONTACT_ID + "=?",
+                    arrayOf(rawId.toString()),
+                    null
+                )?.use { data ->
+                    while (data.moveToNext()) {
+                        dataRows++
+                        if (data.getString(0) == ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE &&
+                            data.getString(1) == displayName) syntheticNameMatches = true
+                    }
+                }
+                if (syntheticNameMatches || aggregateId in aggregateIds) {
+                    markerRawRows += rawId to aggregateId
+                    Log.i(
+                        "SENTRA_CONTACT_DIAG",
+                        "marker-raw rawId=" + rawId + " aggregateId=" + aggregateId +
+                            " accountName=" + cursor.getString(2) + " accountType=" + cursor.getString(3) +
+                            " sourceMarkerMatches=" + sourceMatches + " dataRowCount=" + dataRows +
+                            " syntheticStructuredNameMatches=" + syntheticNameMatches
+                    )
+                    var aggregateNameMatches = false
+                    if (aggregateId > 0L) {
+                        resolver.query(
+                            ContactsContract.Contacts.CONTENT_URI,
+                            arrayOf(ContactsContract.Contacts.DISPLAY_NAME),
+                            ContactsContract.Contacts._ID + "=?",
+                            arrayOf(aggregateId.toString()),
+                            null
+                        )?.use { aggregate ->
+                            if (aggregate.moveToFirst()) aggregateNameMatches = aggregate.getString(0) == displayName
+                        }
+                    }
+                    Log.i(
+                        "SENTRA_CONTACT_DIAG",
+                        "marker-raw-readback rawId=" + rawId + " aggregateId=" + aggregateId +
+                            " aggregateNameMatchesRequested=" + aggregateNameMatches
+                    )
+                }
+            }
+        }
+        Log.i(
+            "SENTRA_CONTACT_DIAG",
+            "markerPrefixRawRowsMatchingSynthetic=" + markerRawRows.size + " rawAggregatePairs=" + markerRawRows
+        )
         val ownershipLookup = aggregateIds.mapNotNull { id ->
             resolver.query(
                 ContactsContract.RawContacts.CONTENT_URI,
@@ -140,7 +206,7 @@ class ContactsScreenTest {
                 null
             )?.use { if (it.moveToFirst()) it.getLong(0) else null }
         }
-        Log.i("SENTRA_CONTACT_DIAG", "existingOwnershipLookupRawIds=$ownershipLookup")
+        Log.i("SENTRA_CONTACT_DIAG", "existingOwnershipLookupRawIds=" + ownershipLookup)
     }
 
     @Test fun missingReadPermissionShowsExplicitPermissionGate() {
@@ -173,13 +239,66 @@ class ContactsScreenTest {
 
     @Test fun nativeInAppCreateSearchEditRefreshAndDeleteUseLocalProvider() {
         val repository = AndroidContactsRepository(context)
-        compose.setContent { ContactsScreen(context) }
+        val diagnosticRepository = object : ContactsRepository {
+            override fun readAll(): List<ContactRecord> = try {
+                repository.readAll().also { records ->
+                    val synthetic = records.filter { it.name.startsWith("SENTRA Contact Test") }
+                    Log.i(
+                        "SENTRA_CONTACT_DIAG",
+                        "repository readAll syntheticCount=" + synthetic.size +
+                            " managedCount=" + synthetic.count { it.sentraManaged } +
+                            " ids=" + synthetic.map { it.id }
+                    )
+                }
+            } catch (failure: Exception) {
+                Log.e("SENTRA_CONTACT_DIAG", "repository readAll failed type=" + failure.javaClass.simpleName, failure)
+                throw failure
+            }
+
+            override fun create(name: String, phone: String, email: String): Long = try {
+                Log.i(
+                    "SENTRA_CONTACT_DIAG",
+                    "UI save begin operation=create syntheticName=" + name.startsWith("SENTRA Contact") +
+                        " phoneProvided=" + phone.isNotBlank() + " emailProvided=" + email.isNotBlank()
+                )
+                val aggregateId = repository.create(name, phone, email)
+                Log.i(
+                    "SENTRA_CONTACT_DIAG",
+                    "create provider batch returned aggregateContactId=" + aggregateId +
+                        " batchResultUriAndCount=NOT_EXPOSED_BY_REPOSITORY"
+                )
+                logCreatedContactProviderState(name)
+                aggregateId
+            } catch (failure: Exception) {
+                Log.e(
+                    "SENTRA_CONTACT_DIAG",
+                    "UI save failed operation=create type=" + failure.javaClass.simpleName +
+                        " message=" + (failure.message ?: "none"),
+                    failure
+                )
+                logCreatedContactProviderState(name)
+                throw failure
+            }
+
+            override fun update(contact: ContactRecord, name: String, phone: String, email: String) =
+                repository.update(contact, name, phone, email)
+
+            override fun delete(contact: ContactRecord) = repository.delete(contact)
+        }
+        compose.setContent { ContactsScreen(context, diagnosticRepository) }
         compose.onNodeWithText("Create contact").performClick()
         compose.onNodeWithText("Name").performTextInput("SENTRA Contact Test")
         compose.onNodeWithText("Phone").performTextInput("+251911000099")
         compose.onNodeWithText("Email").performTextInput("sentra-test@example.test")
         compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
+        val saveDialogStillVisible = compose.onAllNodesWithText("Save").fetchSemanticsNodes().isNotEmpty()
+        val saveErrorVisible = compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
+        Log.i(
+            "SENTRA_CONTACT_DIAG",
+            "UI save state after create saveDialogVisible=" + saveDialogStillVisible +
+                " contactsUnavailableVisible=" + saveErrorVisible
+        )
         logCreatedContactProviderState("SENTRA Contact Test")
         val createdRecord = repository.readAll().firstOrNull { it.name == "SENTRA Contact Test" && it.sentraManaged }
         Log.i("SENTRA_CONTACT_DIAG", "readAll after create candidateId=" + (createdRecord?.id ?: "NONE") +
