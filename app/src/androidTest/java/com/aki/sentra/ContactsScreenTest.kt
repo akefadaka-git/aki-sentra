@@ -287,24 +287,45 @@ class ContactsScreenTest {
             override fun delete(contact: ContactRecord) = repository.delete(contact)
         }
         compose.setContent { ContactsScreen(context, diagnosticRepository) }
+
+        fun awaitEditorSave(operation: String) {
+            val completed = runCatching {
+                compose.waitUntil(timeoutMillis = 15_000) {
+                    compose.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty() ||
+                        compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
+                }
+            }.isSuccess
+            val dialogVisible = compose.onAllNodesWithText("Save").fetchSemanticsNodes().isNotEmpty()
+            val errorVisible = compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
+            Log.i(
+                "SENTRA_CONTACT_DIAG",
+                "UI save completion operation=" + operation + " completed=" + completed +
+                    " saveDialogVisible=" + dialogVisible + " contactsUnavailableVisible=" + errorVisible
+            )
+            assertTrue("$operation save did not complete before timeout", completed)
+            assertFalse("$operation save reported a UI error", errorVisible)
+            assertFalse("$operation save dialog remained open", dialogVisible)
+        }
+
         compose.onNodeWithText("Create contact").performClick()
         compose.onNodeWithText("Name").performTextInput("SENTRA Contact Test")
         compose.onNodeWithText("Phone").performTextInput("+251911000099")
         compose.onNodeWithText("Email").performTextInput("sentra-test@example.test")
         compose.onNodeWithText("Save").performClick()
-        compose.waitForIdle()
-        val saveDialogStillVisible = compose.onAllNodesWithText("Save").fetchSemanticsNodes().isNotEmpty()
-        val saveErrorVisible = compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
-        Log.i(
-            "SENTRA_CONTACT_DIAG",
-            "UI save state after create saveDialogVisible=" + saveDialogStillVisible +
-                " contactsUnavailableVisible=" + saveErrorVisible
-        )
+        awaitEditorSave("create")
+        val createObserved = runCatching {
+            compose.waitUntil(timeoutMillis = 15_000) {
+                repository.readAll().any { it.name == "SENTRA Contact Test" && it.sentraManaged }
+            }
+        }.isSuccess
         logCreatedContactProviderState("SENTRA Contact Test")
         val createdRecord = repository.readAll().firstOrNull { it.name == "SENTRA Contact Test" && it.sentraManaged }
-        Log.i("SENTRA_CONTACT_DIAG", "readAll after create candidateId=" + (createdRecord?.id ?: "NONE") +
+        Log.i("SENTRA_CONTACT_DIAG", "readAll after create observedWithinTimeout=" + createObserved +
+            " candidateId=" + (createdRecord?.id ?: "NONE") +
             " lookupKey=" + (createdRecord?.lookupKey ?: "NONE") + " sentraManaged=" + (createdRecord?.sentraManaged ?: false))
-        val created = requireNotNull(createdRecord) { "Created SENTRA-managed contact was not returned by readAll()" }
+        val created = requireNotNull(createdRecord) {
+            "Created SENTRA-managed contact was not returned by readAll() within the bounded synchronization window"
+        }
 
         compose.onNodeWithTag("contacts-search").performTextInput("SENTRA Contact")
         compose.onNodeWithText("SENTRA Contact Test").assertIsDisplayed()
@@ -313,9 +334,15 @@ class ContactsScreenTest {
         compose.onNodeWithText("Name").performTextClearance()
         compose.onNodeWithText("Name").performTextInput("SENTRA Contact Updated")
         compose.onNodeWithText("Save").performClick()
-        compose.waitForIdle()
+        awaitEditorSave("update")
+        val updateObserved = runCatching {
+            compose.waitUntil(timeoutMillis = 15_000) {
+                repository.readAll().any { it.name == "SENTRA Contact Updated" && it.sentraManaged }
+            }
+        }.isSuccess
         logCreatedContactProviderState("SENTRA Contact Updated")
         val afterUpdate = repository.readAll()
+        Log.i("SENTRA_CONTACT_DIAG", "repository update observedWithinTimeout=" + updateObserved)
         val sameAggregateId = afterUpdate.filter { it.id == created.id }
         val updatedByName = afterUpdate.filter { it.name == "SENTRA Contact Updated" }
         Log.i("SENTRA_CONTACT_DIAG", "readAll after update originalAggregateId=" + created.id +
@@ -328,8 +355,26 @@ class ContactsScreenTest {
         compose.onNodeWithText("Delete").performClick()
         compose.onNodeWithText("Delete local SENTRA contact?").assertIsDisplayed()
         compose.onNodeWithTag("contacts-delete-confirm").performClick()
-        compose.waitForIdle()
-        assertTrue(repository.readAll().none { it.name == "SENTRA Contact Updated" })
+        val deleteCompleted = runCatching {
+            compose.waitUntil(timeoutMillis = 15_000) {
+                compose.onAllNodesWithText("Delete local SENTRA contact?").fetchSemanticsNodes().isEmpty() ||
+                    compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
+            }
+        }.isSuccess
+        val deleteErrorVisible = compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
+        val deletionObserved = runCatching {
+            compose.waitUntil(timeoutMillis = 15_000) {
+                repository.readAll().none { it.name == "SENTRA Contact Updated" }
+            }
+        }.isSuccess
+        Log.i(
+            "SENTRA_CONTACT_DIAG",
+            "UI delete completion completed=" + deleteCompleted + " errorVisible=" + deleteErrorVisible +
+                " providerDeletionObserved=" + deletionObserved
+        )
+        assertTrue("Delete operation did not complete before timeout", deleteCompleted)
+        assertFalse("Delete operation reported a UI error", deleteErrorVisible)
+        assertTrue("Deleted SENTRA contact remained in the local provider", deletionObserved)
     }
 
     @Test fun contactsAreLocalAndNoInternetPermissionIsRequested() {
