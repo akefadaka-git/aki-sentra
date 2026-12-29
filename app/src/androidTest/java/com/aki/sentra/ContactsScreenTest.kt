@@ -288,20 +288,30 @@ class ContactsScreenTest {
         }
         compose.setContent { ContactsScreen(context, diagnosticRepository) }
 
-        fun awaitEditorSave(operation: String) {
-            // Compose semantics must only be queried on the instrumentation/UI thread.
-            // waitForIdle synchronizes with recomposition without running semantics queries
-            // inside waitUntil's background predicate.
+        fun awaitEditorSave(operation: String, persisted: () -> Boolean): Boolean {
+            // The repository write runs on Dispatchers.IO. Wait for the durable provider
+            // state first; Compose waitForIdle alone cannot observe that background work
+            // has completed. The waitUntil predicate only reads the repository and never
+            // queries Compose semantics from its worker thread.
+            val persistedWithinTimeout = runCatching {
+                compose.waitUntil(timeoutMillis = 15_000) { persisted() }
+            }.isSuccess
+            assertTrue("$operation provider write was not observable before timeout", persistedWithinTimeout)
+
+            // Once the provider operation returns, let its coroutine resume and publish
+            // the dialog/loading state before inspecting semantics on the test thread.
             compose.waitForIdle()
             val dialogVisible = compose.onAllNodesWithText("Save").fetchSemanticsNodes().isNotEmpty()
             val errorVisible = compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
             Log.i(
                 "SENTRA_CONTACT_DIAG",
                 "UI save completion operation=" + operation +
+                    " providerWriteObserved=" + persistedWithinTimeout +
                     " saveDialogVisible=" + dialogVisible + " contactsUnavailableVisible=" + errorVisible
             )
             assertFalse("$operation save reported a UI error", errorVisible)
             assertFalse("$operation save dialog remained open", dialogVisible)
+            return persistedWithinTimeout
         }
 
         compose.onNodeWithText("Create contact").performClick()
@@ -309,12 +319,9 @@ class ContactsScreenTest {
         compose.onNodeWithText("Phone").performTextInput("+251911000099")
         compose.onNodeWithText("Email").performTextInput("sentra-test@example.test")
         compose.onNodeWithText("Save").performClick()
-        awaitEditorSave("create")
-        val createObserved = runCatching {
-            compose.waitUntil(timeoutMillis = 15_000) {
-                repository.readAll().any { it.name == "SENTRA Contact Test" && it.sentraManaged }
-            }
-        }.isSuccess
+        val createObserved = awaitEditorSave("create") {
+            repository.readAll().any { it.name == "SENTRA Contact Test" && it.sentraManaged }
+        }
         logCreatedContactProviderState("SENTRA Contact Test")
         val createdRecord = repository.readAll().firstOrNull { it.name == "SENTRA Contact Test" && it.sentraManaged }
         Log.i("SENTRA_CONTACT_DIAG", "readAll after create observedWithinTimeout=" + createObserved +
@@ -334,12 +341,9 @@ class ContactsScreenTest {
         compose.onNodeWithText("Name").performTextClearance()
         compose.onNodeWithText("Name").performTextInput("SENTRA Contact Updated")
         compose.onNodeWithText("Save").performClick()
-        awaitEditorSave("update")
-        val updateObserved = runCatching {
-            compose.waitUntil(timeoutMillis = 15_000) {
-                repository.readAll().any { it.name == "SENTRA Contact Updated" && it.sentraManaged }
-            }
-        }.isSuccess
+        val updateObserved = awaitEditorSave("update") {
+            repository.readAll().any { it.name == "SENTRA Contact Updated" && it.sentraManaged }
+        }
         logCreatedContactProviderState("SENTRA Contact Updated")
         val afterUpdate = repository.readAll()
         Log.i("SENTRA_CONTACT_DIAG", "repository update observedWithinTimeout=" + updateObserved)
@@ -355,15 +359,15 @@ class ContactsScreenTest {
         compose.onNodeWithText("Delete").performClick()
         compose.onNodeWithText("Delete local SENTRA contact?").assertIsDisplayed()
         compose.onNodeWithTag("contacts-delete-confirm").performClick()
-        compose.waitForIdle()
-        val deleteDialogVisible = compose.onAllNodesWithText("Delete local SENTRA contact?").fetchSemanticsNodes().isNotEmpty()
-        val deleteErrorVisible = compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
-        val deleteCompleted = !deleteDialogVisible
         val deletionObserved = runCatching {
             compose.waitUntil(timeoutMillis = 15_000) {
                 repository.readAll().none { it.name == "SENTRA Contact Updated" }
             }
         }.isSuccess
+        compose.waitForIdle()
+        val deleteDialogVisible = compose.onAllNodesWithText("Delete local SENTRA contact?").fetchSemanticsNodes().isNotEmpty()
+        val deleteErrorVisible = compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
+        val deleteCompleted = !deleteDialogVisible
         Log.i(
             "SENTRA_CONTACT_DIAG",
             "UI delete completion completed=" + deleteCompleted + " errorVisible=" + deleteErrorVisible +
