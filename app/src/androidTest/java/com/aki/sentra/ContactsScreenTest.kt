@@ -411,6 +411,15 @@ class ContactsScreenTest {
             val saved = repository.readAll().single { it.id == id }
             assertEquals(listOf("+251911000101", "+251922000202"), saved.phones)
             assertEquals(listOf("first-sentra-test@example.test", "second-sentra-test@example.test"), saved.emails)
+            compose.setContent { ContactsScreen(context, repository) }
+            compose.waitUntil(timeoutMillis = 15_000) {
+                compose.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Details").performClick()
+            compose.onNodeWithText("Call +251911000101").assertIsDisplayed()
+            compose.onNodeWithText("Call +251922000202").assertIsDisplayed()
+            compose.onNodeWithText("Email first-sentra-test@example.test").assertIsDisplayed()
+            compose.onNodeWithText("Email second-sentra-test@example.test").assertIsDisplayed()
         } finally {
             repository.readAll().firstOrNull { it.id == id }?.let(repository::delete)
         }
