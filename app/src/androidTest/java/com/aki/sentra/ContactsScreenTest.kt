@@ -404,8 +404,8 @@ class ContactsScreenTest {
     @Test fun nativeProviderPreservesMultiplePhoneAndEmailRows() {
         val repository = AndroidContactsRepository(context)
         val name = "SENTRA Multi Contact Test"
-        val phones = "+251911000101\\n+251922000202"
-        val emails = "first-sentra-test@example.test\\nsecond-sentra-test@example.test"
+        val phones = "+251911000101\n+251922000202"
+        val emails = "first-sentra-test@example.test\nsecond-sentra-test@example.test"
         val id = repository.create(name, phones, emails)
         try {
             val saved = repository.readAll().single { it.id == id }
