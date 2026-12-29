@@ -23,6 +23,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aki.sentra.ui.SentraInfoCard
+import com.aki.sentra.ui.SentraSectionHeading
 
 internal fun createSmsComposerIntent(recipient: String, message: String): Intent =
     Intent(Intent.ACTION_SENDTO).apply {
