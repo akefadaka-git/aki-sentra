@@ -8,6 +8,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -17,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import android.widget.ImageView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -40,6 +44,7 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
     var editing by remember { mutableStateOf<ContactRecord?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<ContactRecord?>(null) }
+    var details by remember { mutableStateOf<ContactRecord?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
@@ -122,6 +127,7 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
                             }
                             if (contact.starred) Text("★ Favorite", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { details = contact }, modifier = Modifier.testTag("contacts-details-${contact.id}")) { Text("Details") }
                                 OutlinedButton(enabled = !contact.phone.isNullOrBlank(), onClick = {
                                     context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", contact.phone, null)))
                                 }) { Text("Call") }
@@ -181,4 +187,42 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
         }) { Text("Delete") } },
         dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }
     ) }
+    details?.let { contact ->
+        AlertDialog(
+            onDismissRequest = { details = null },
+            title = { Text(contact.name) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (!contact.photoUri.isNullOrBlank()) {
+                        AndroidView(
+                            factory = { viewContext -> ImageView(viewContext).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
+                            update = { image -> runCatching { image.setImageURI(Uri.parse(contact.photoUri)) } },
+                            modifier = Modifier.size(96.dp)
+                        )
+                    }
+                    Text("Phone numbers", fontWeight = FontWeight.SemiBold)
+                    if (contact.phones.isEmpty()) Text("No phone numbers")
+                    contact.phones.forEach { number ->
+                        TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))) }) {
+                            Text("Call $number")
+                        }
+                    }
+                    Text("Email addresses", fontWeight = FontWeight.SemiBold)
+                    if (contact.emails.isEmpty()) Text("No email addresses")
+                    contact.emails.forEach { address ->
+                        TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", address, null))) }) {
+                            Text("Email $address")
+                        }
+                    }
+                    if (contact.starred) Text("★ Favorite", color = MaterialTheme.colorScheme.primary)
+                    if (!contact.sentraManaged) Text("This contact is managed by its device account.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = { TextButton(onClick = { details = null }) { Text("Close") } }
+        )
+    }
+
 }
