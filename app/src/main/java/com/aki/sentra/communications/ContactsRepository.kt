@@ -7,7 +7,7 @@ import android.provider.ContactsContract
 import android.util.Log
 import java.util.UUID
 
-data class ContactRecord(val id: Long, val lookupKey: String, val name: String, val phone: String?, val email: String?, val sentraManaged: Boolean)
+data class ContactRecord(val id: Long, val lookupKey: String, val name: String, val phone: String?, val email: String?, val sentraManaged: Boolean, val phones: List<String> = listOfNotNull(phone), val emails: List<String> = listOfNotNull(email), val photoUri: String? = null, val starred: Boolean = false)
 
 interface ContactsRepository {
     fun readAll(): List<ContactRecord>
@@ -23,7 +23,7 @@ class AndroidContactsRepository(context: Context) : ContactsRepository {
 
     override fun readAll(): List<ContactRecord> {
         val result = mutableListOf<ContactRecord>()
-        val projection = arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME)
+        val projection = arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME, ContactsContract.Contacts.PHOTO_URI, ContactsContract.Contacts.STARRED)
         resolver.query(ContactsContract.Contacts.CONTENT_URI, projection, null, null,
             ContactsContract.Contacts.DISPLAY_NAME + " COLLATE NOCASE ASC")?.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(ContactsContract.Contacts._ID)
@@ -31,12 +31,15 @@ class AndroidContactsRepository(context: Context) : ContactsRepository {
             val nameCol = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
+                val phones = readValues(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, ContactsContract.CommonDataKinds.Phone.CONTACT_ID, id, ContactsContract.CommonDataKinds.Phone.NUMBER)
+                val emails = readValues(ContactsContract.CommonDataKinds.Email.CONTENT_URI, ContactsContract.CommonDataKinds.Email.CONTACT_ID, id, ContactsContract.CommonDataKinds.Email.ADDRESS)
                 result += ContactRecord(
                     id, cursor.getString(keyCol).orEmpty(),
                     cursor.getString(nameCol).orEmpty().ifBlank { "Unnamed contact" },
-                    readValue(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, ContactsContract.CommonDataKinds.Phone.CONTACT_ID, id, ContactsContract.CommonDataKinds.Phone.NUMBER),
-                    readValue(ContactsContract.CommonDataKinds.Email.CONTENT_URI, ContactsContract.CommonDataKinds.Email.CONTACT_ID, id, ContactsContract.CommonDataKinds.Email.ADDRESS),
-                    findManagedRawId(id) != null
+                    phones.firstOrNull(), emails.firstOrNull(), findManagedRawId(id) != null,
+                    phones = phones, emails = emails,
+                    photoUri = cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.Contacts.PHOTO_URI)),
+                    starred = cursor.getInt(cursor.getColumnIndexOrThrow(ContactsContract.Contacts.STARRED)) != 0
                 )
             }
         }
@@ -122,20 +125,26 @@ class AndroidContactsRepository(context: Context) : ContactsRepository {
         add(ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE) {
             it.withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, name.trim())
         }
-        if (phone.isNotBlank()) add(ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE) {
-            it.withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, phone.trim())
-            it.withValue(ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+        phone.lineSequence().map(String::trim).filter(String::isNotBlank).distinct().forEach { number ->
+            add(ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE) {
+                it.withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, number)
+                it.withValue(ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+            }
         }
-        if (email.isNotBlank()) add(ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE) {
-            it.withValue(ContactsContract.CommonDataKinds.Email.ADDRESS, email.trim())
-            it.withValue(ContactsContract.CommonDataKinds.Email.TYPE, ContactsContract.CommonDataKinds.Email.TYPE_HOME)
+        email.lineSequence().map(String::trim).filter(String::isNotBlank).distinct().forEach { address ->
+            add(ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE) {
+                it.withValue(ContactsContract.CommonDataKinds.Email.ADDRESS, address)
+                it.withValue(ContactsContract.CommonDataKinds.Email.TYPE, ContactsContract.CommonDataKinds.Email.TYPE_HOME)
+            }
         }
     }
 
-    private fun readValue(uri: android.net.Uri, idColumn: String, id: Long, valueColumn: String): String? =
-        resolver.query(uri, arrayOf(valueColumn), idColumn + "=?", arrayOf(id.toString()), null)?.use {
-            if (it.moveToFirst()) it.getString(0) else null
-        }
+    private fun readValues(uri: android.net.Uri, idColumn: String, id: Long, valueColumn: String): List<String> =
+        resolver.query(uri, arrayOf(valueColumn), idColumn + "=?", arrayOf(id.toString()), null)?.use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) cursor.getString(0)?.trim()?.takeIf(String::isNotBlank)?.let(::add)
+            }.distinct()
+        }.orEmpty()
 
     private fun findManagedRawId(contactId: Long): Long? =
         resolver.query(

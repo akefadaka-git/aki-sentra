@@ -67,7 +67,7 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
     LaunchedEffect(Unit) { refresh() }
 
     val visible = contacts.filter {
-        query.isBlank() || it.name.contains(query, true) || it.phone.orEmpty().contains(query, true) || it.email.orEmpty().contains(query, true)
+        query.isBlank() || it.name.contains(query, true) || it.phones.any { value -> value.contains(query, true) } || it.emails.any { value -> value.contains(query, true) }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("CONTACTS", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -109,13 +109,24 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(contact.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                            Text(contact.phone ?: contact.email ?: "No phone number or email", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(contact.phones.firstOrNull() ?: contact.emails.firstOrNull() ?: "No phone number or email", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (contact.phones.size > 1 || contact.emails.size > 1) {
+                                Text(
+                                    listOfNotNull(
+                                        if (contact.phones.size > 1) "+${contact.phones.size - 1} phone numbers" else null,
+                                        if (contact.emails.size > 1) "+${contact.emails.size - 1} email addresses" else null
+                                    ).joinToString(" · "),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            if (contact.starred) Text("★ Favorite", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(enabled = !contact.phone.isNullOrBlank(), onClick = {
                                     context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", contact.phone, null)))
                                 }) { Text("Call") }
                                 OutlinedButton(onClick = {
-                                    editing = contact; name = contact.name; phone = contact.phone.orEmpty(); email = contact.email.orEmpty(); editorOpen = true
+                                    editing = contact; name = contact.name; phone = contact.phones.joinToString("\n"); email = contact.emails.joinToString("\n"); editorOpen = true
                                 }) { Text("Edit") }
                                 TextButton(enabled = contact.sentraManaged, onClick = { deleting = contact }) { Text("Delete") }
                             }
@@ -135,8 +146,8 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
         title = { Text(if (editing == null) "Create contact" else "Edit contact") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true)
-            OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone") }, singleLine = true)
-            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true)
+            OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone") }, supportingText = { Text("Add multiple numbers on separate lines") })
+            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, supportingText = { Text("Add multiple addresses on separate lines") })
         } },
         confirmButton = { Button(enabled = name.isNotBlank() && !loading, onClick = {
             val target = editing; val newName = name; val newPhone = phone; val newEmail = email
