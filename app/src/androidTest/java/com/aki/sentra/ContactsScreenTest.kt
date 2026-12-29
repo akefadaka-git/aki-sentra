@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -337,7 +338,7 @@ class ContactsScreenTest {
         // Let the refresh coroutine and Compose recomposition settle. Do not query
         // semantics from a waitUntil predicate, which runs on a non-UI thread.
         compose.waitForIdle()
-        compose.onNodeWithText("Edit").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Edit").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("Name").performTextClearance()
         compose.onNodeWithText("Name").performTextInput("SENTRA Contact Updated")
         compose.onNodeWithText("Save").performClick()
