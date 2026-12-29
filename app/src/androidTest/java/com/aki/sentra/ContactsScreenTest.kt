@@ -299,10 +299,16 @@ class ContactsScreenTest {
             }.isSuccess
             assertTrue("$operation provider write was not observable before timeout", persistedWithinTimeout)
 
-            // Once the provider operation returns, let its coroutine resume and publish
-            // the dialog/loading state before inspecting semantics on the test thread.
-            compose.waitForIdle()
-            val dialogVisible = compose.onAllNodesWithText("Save").fetchSemanticsNodes().isNotEmpty()
+            // Provider visibility and Compose UI completion are separate events. The
+            // save coroutine resumes on Main after the IO provider call; wait for the
+            // dialog to leave the UI tree instead of assuming one idle snapshot is enough.
+            var dialogVisible = true
+            compose.waitUntil(timeoutMillis = 15_000) {
+                compose.runOnIdle {
+                    dialogVisible = compose.onAllNodesWithText("Save").fetchSemanticsNodes().isNotEmpty()
+                }
+                !dialogVisible
+            }
             val errorVisible = compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
             Log.i(
                 "SENTRA_CONTACT_DIAG",
