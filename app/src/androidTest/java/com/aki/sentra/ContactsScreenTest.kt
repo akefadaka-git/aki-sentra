@@ -341,9 +341,17 @@ class ContactsScreenTest {
         compose.onNodeWithTag("contacts-search").performTextInput("SENTRA Contact")
         compose.onNodeWithText("SENTRA Contact Test").assertIsDisplayed()
         compose.onNodeWithText("Refresh").performClick()
-        // Let the refresh coroutine and Compose recomposition settle. Do not query
-        // semantics from a waitUntil predicate, which runs on a non-UI thread.
-        compose.waitForIdle()
+        // Refresh reads Contacts Provider on Dispatchers.IO and temporarily replaces
+        // the list with its loading state. Wait until the list action is back in the
+        // Compose tree; waitForIdle alone does not wait for the provider coroutine.
+        var editActionAvailable = false
+        compose.waitUntil(timeoutMillis = 15_000) {
+            compose.runOnIdle {
+                editActionAvailable =
+                    compose.onAllNodesWithText("Edit").fetchSemanticsNodes().isNotEmpty()
+            }
+            editActionAvailable
+        }
         compose.onNodeWithText("Edit").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("Name").performTextClearance()
         compose.onNodeWithText("Name").performTextInput("SENTRA Contact Updated")
