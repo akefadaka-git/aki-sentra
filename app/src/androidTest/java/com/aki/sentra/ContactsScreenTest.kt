@@ -330,6 +330,9 @@ class ContactsScreenTest {
         compose.onNodeWithTag("contacts-search").performTextInput("SENTRA Contact")
         compose.onNodeWithText("SENTRA Contact Test").assertIsDisplayed()
         compose.onNodeWithText("Refresh").performClick()
+        compose.waitUntil(timeoutMillis = 15_000) {
+            compose.onAllNodesWithText("Edit").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Edit").performClick()
         compose.onNodeWithText("Name").performTextClearance()
         compose.onNodeWithText("Name").performTextInput("SENTRA Contact Updated")
