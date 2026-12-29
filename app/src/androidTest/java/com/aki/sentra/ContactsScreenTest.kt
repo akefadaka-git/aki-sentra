@@ -289,20 +289,17 @@ class ContactsScreenTest {
         compose.setContent { ContactsScreen(context, diagnosticRepository) }
 
         fun awaitEditorSave(operation: String) {
-            val completed = runCatching {
-                compose.waitUntil(timeoutMillis = 15_000) {
-                    compose.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty() ||
-                        compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
-                }
-            }.isSuccess
+            // Compose semantics must only be queried on the instrumentation/UI thread.
+            // waitForIdle synchronizes with recomposition without running semantics queries
+            // inside waitUntil's background predicate.
+            compose.waitForIdle()
             val dialogVisible = compose.onAllNodesWithText("Save").fetchSemanticsNodes().isNotEmpty()
             val errorVisible = compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
             Log.i(
                 "SENTRA_CONTACT_DIAG",
-                "UI save completion operation=" + operation + " completed=" + completed +
+                "UI save completion operation=" + operation +
                     " saveDialogVisible=" + dialogVisible + " contactsUnavailableVisible=" + errorVisible
             )
-            assertTrue("$operation save did not complete before timeout", completed)
             assertFalse("$operation save reported a UI error", errorVisible)
             assertFalse("$operation save dialog remained open", dialogVisible)
         }
@@ -330,10 +327,10 @@ class ContactsScreenTest {
         compose.onNodeWithTag("contacts-search").performTextInput("SENTRA Contact")
         compose.onNodeWithText("SENTRA Contact Test").assertIsDisplayed()
         compose.onNodeWithText("Refresh").performClick()
-        compose.waitUntil(timeoutMillis = 15_000) {
-            compose.onAllNodesWithText("Edit").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("Edit").performClick()
+        // Let the refresh coroutine and Compose recomposition settle. Do not query
+        // semantics from a waitUntil predicate, which runs on a non-UI thread.
+        compose.waitForIdle()
+        compose.onNodeWithText("Edit").assertIsDisplayed().performClick()
         compose.onNodeWithText("Name").performTextClearance()
         compose.onNodeWithText("Name").performTextInput("SENTRA Contact Updated")
         compose.onNodeWithText("Save").performClick()
@@ -358,13 +355,10 @@ class ContactsScreenTest {
         compose.onNodeWithText("Delete").performClick()
         compose.onNodeWithText("Delete local SENTRA contact?").assertIsDisplayed()
         compose.onNodeWithTag("contacts-delete-confirm").performClick()
-        val deleteCompleted = runCatching {
-            compose.waitUntil(timeoutMillis = 15_000) {
-                compose.onAllNodesWithText("Delete local SENTRA contact?").fetchSemanticsNodes().isEmpty() ||
-                    compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
-            }
-        }.isSuccess
+        compose.waitForIdle()
+        val deleteDialogVisible = compose.onAllNodesWithText("Delete local SENTRA contact?").fetchSemanticsNodes().isNotEmpty()
         val deleteErrorVisible = compose.onAllNodesWithText("Contacts unavailable").fetchSemanticsNodes().isNotEmpty()
+        val deleteCompleted = !deleteDialogVisible
         val deletionObserved = runCatching {
             compose.waitUntil(timeoutMillis = 15_000) {
                 repository.readAll().none { it.name == "SENTRA Contact Updated" }
