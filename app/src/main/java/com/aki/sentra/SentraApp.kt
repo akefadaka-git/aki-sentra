@@ -1,6 +1,8 @@
 package com.aki.sentra
 
 import android.content.Context
+import android.content.Intent
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -34,7 +36,14 @@ private enum class SentraPage(val title: String, val icon: String) {
 private val primaryTabs = listOf(SentraPage.HOME, SentraPage.FAMILY, SentraPage.WORKSPACE, SentraPage.SETTINGS)
 
 @Composable
-fun SentraApp(context: Context) {
+fun SentraApp(context: Context, smsComposerLauncher: (Intent) -> Boolean = { intent ->
+    try {
+        context.startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    }
+}) {
     var page by rememberSaveable { mutableStateOf(SentraPage.HOME) }
     var dark by remember { mutableStateOf(true) }
     var searchOpen by remember { mutableStateOf(false) }
@@ -93,7 +102,7 @@ fun SentraApp(context: Context) {
                                 SentraPage.WORKSPACE -> WorkspacePage(searchText,open={page=it})
                                 SentraPage.CONTACTS -> ContactsScreen(context=context)
                                 SentraPage.CALLS -> CapabilityPage("Smart calling","A focused calling workspace with owner-controlled integration boundaries.","NOT ACTIVE",listOf("No default-dialer role is requested.","No call screening, interception or recording is active.","Telecom integration requires a separately reviewed implementation."))
-                                SentraPage.MESSAGES -> CapabilityPage("Secure messages","A clear home for future owner-directed messaging tools.","NOT ACTIVE",listOf("No SMS provider access or message interception is active.","No message bodies are collected or archived.","Default SMS integration is not implemented."))
+                                SentraPage.MESSAGES -> MessagesScreen(onLaunchComposer=smsComposerLauncher)
                                 SentraPage.VAULT -> CapabilityPage("Sentra Vault","A private-space experience designed around explicit owner control.","LOCKED · NOT IMPLEMENTED",listOf("Production vault storage and encryption are not implemented.","No biometric unlock, key lifecycle or recovery flow is active.","Do not store sensitive records in this preview."))
                                 SentraPage.IROKA -> CapabilityPage("IROKA Intelligence","Assistive intelligence that must remain subordinate to local safety policy.","OFFLINE · NOT CONNECTED",listOf("No remote IROKA endpoint or credentials are configured.","No personal content is sent to an AI provider.","Local deterministic safety and permission policies remain authoritative."))
                                 SentraPage.SETTINGS -> SettingsPage(open={page=it},dark=dark,onDarkChange={dark=it})
