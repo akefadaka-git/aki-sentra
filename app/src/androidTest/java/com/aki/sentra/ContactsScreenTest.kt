@@ -400,4 +400,19 @@ class ContactsScreenTest {
         assertTrue(Manifest.permission.WRITE_CONTACTS in requested)
         assertFalse(Manifest.permission.INTERNET in requested)
     }
+
+    @Test fun nativeProviderPreservesMultiplePhoneAndEmailRows() {
+        val repository = AndroidContactsRepository(context)
+        val name = "SENTRA Multi Contact Test"
+        val phones = "+251911000101\\n+251922000202"
+        val emails = "first-sentra-test@example.test\\nsecond-sentra-test@example.test"
+        val id = repository.create(name, phones, emails)
+        try {
+            val saved = repository.readAll().single { it.id == id }
+            assertEquals(listOf("+251911000101", "+251922000202"), saved.phones)
+            assertEquals(listOf("first-sentra-test@example.test", "second-sentra-test@example.test"), saved.emails)
+        } finally {
+            repository.readAll().firstOrNull { it.id == id }?.let(repository::delete)
+        }
+    }
 }
