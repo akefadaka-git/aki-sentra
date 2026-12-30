@@ -90,6 +90,7 @@ fun SentraRedesignedApp(context: Context) {
                                 NavigationBarItem(
                                     selected = destination == item,
                                     onClick = { destination = item; utilityPage = null },
+                                    modifier = Modifier.testTag("nav-" + item.name.lowercase()),
                                     icon = { SentraIcon(item.icon, tint = if (destination == item) colors.primary else colors.onSurfaceVariant) },
                                     label = { Text(item.label, fontSize = 10.sp) }
                                 )
@@ -128,6 +129,7 @@ fun SentraRedesignedApp(context: Context) {
                                     NavigationRailItem(
                                         selected = destination == item,
                                         onClick = { destination = item },
+                                        modifier = Modifier.testTag("nav-" + item.name.lowercase()),
                                         icon = { SentraIcon(item.icon, tint = if (destination == item) colors.primary else colors.onSurfaceVariant) },
                                         label = { Text(item.label) }
                                     )
@@ -145,6 +147,7 @@ fun SentraRedesignedApp(context: Context) {
                                         label = { Text(item.label) },
                                         selected = destination == item,
                                         onClick = { destination = item },
+                                        modifier = Modifier.fillMaxWidth().testTag("nav-" + item.name.lowercase()),
                                         icon = { SentraIcon(item.icon) },
                                         modifier = Modifier.fillMaxWidth()
                                     )
