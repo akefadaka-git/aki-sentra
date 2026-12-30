@@ -139,5 +139,4 @@ class AndroidContactsRepository(context: Context) : ContactsRepository {
             arrayOf(contactId.toString(), marker + "%"), null
         )?.use { if (it.moveToFirst()) it.getLong(0) else null }
 
-    private companion object
 }
