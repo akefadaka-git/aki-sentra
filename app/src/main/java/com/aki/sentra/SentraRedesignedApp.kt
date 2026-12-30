@@ -46,12 +46,12 @@ import com.aki.sentra.ui.SentraIcon
 import com.aki.sentra.ui.theme.SentraTheme
 
 private enum class SentraDestination(val label: String, val icon: String) {
-    HOME("Home", "home"), PHONE("Phone", "phone"), FAMILY("Family", "family")
+    HOME("Home", "home"), PHONE("Phone", "phone"), FAMILY("Family", "family"), ACTIVITY("Activity", "activity")
 }
 private enum class PhoneSection(val label: String, val icon: String) {
     CALLS("Calls", "phone"), CONTACTS("Contacts", "contacts"), MESSAGES("Messages", "messages")
 }
-private enum class UtilityPage { SETTINGS, PERMISSIONS, PRIVACY, HELP, ABOUT, ACTIVITY }
+private enum class UtilityPage { SETTINGS, PERMISSIONS, PRIVACY, HELP, ABOUT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,7 +59,8 @@ fun SentraRedesignedApp(
     context: Context,
     smsComposerLauncher: (Intent) -> Boolean = { intent ->
         try { context.startActivity(intent); true } catch (_: ActivityNotFoundException) { false }
-    }
+    },
+    modifier: Modifier = Modifier.fillMaxSize()
 ) {
     var destination by rememberSaveable { mutableStateOf(SentraDestination.HOME) }
     var phoneSection by rememberSaveable { mutableStateOf(PhoneSection.CALLS) }
@@ -79,7 +80,7 @@ fun SentraRedesignedApp(
 
     SentraTheme(dark = dark) {
         val colors = MaterialTheme.colorScheme
-        BoxWithConstraints(Modifier.fillMaxSize().background(colors.background)) {
+        BoxWithConstraints(modifier.background(colors.background)) {
             val expanded = maxWidth >= 1000.dp
             val medium = maxWidth >= 700.dp
             Scaffold(
@@ -173,17 +174,17 @@ fun SentraRedesignedApp(
                                 UtilityPage.PRIVACY -> PrivacyCenter()
                                 UtilityPage.HELP -> HelpCenter()
                                 UtilityPage.ABOUT -> AboutSentra()
-                                UtilityPage.ACTIVITY -> ActivityCenter()
                                 null -> when (destination) {
                                     SentraDestination.HOME -> HomeCommandCenter(
                                         onOpenPhone = { destination = SentraDestination.PHONE; phoneSection = it },
                                         onOpenFamily = { destination = SentraDestination.FAMILY },
-                                        onOpenActivity = { utilityPage = UtilityPage.ACTIVITY },
+                                        onOpenActivity = { destination = SentraDestination.ACTIVITY; utilityPage = null },
                                         onPrivacy = { utilityPage = UtilityPage.PRIVACY },
                                         onAssistant = { assistantOpen = true }
                                     )
                                     SentraDestination.PHONE -> PhoneHub(context, phoneSection, { phoneSection = it }, smsComposerLauncher)
                                     SentraDestination.FAMILY -> FamilyHub()
+                                    SentraDestination.ACTIVITY -> ActivityCenter()
                                 }
                             }
                         }
@@ -202,7 +203,6 @@ fun SentraRedesignedApp(
                                 "Permissions" to UtilityPage.PERMISSIONS,
                                 "Privacy center" to UtilityPage.PRIVACY,
                                 "Help & support" to UtilityPage.HELP,
-                                "Activity" to UtilityPage.ACTIVITY,
                                 "About AKI SENTRA" to UtilityPage.ABOUT
                             ).forEach { (label, page) ->
                                 TextButton(onClick = { profileOpen = false; utilityPage = page }, modifier = Modifier.fillMaxWidth()) { Text(label) }
@@ -591,5 +591,4 @@ private fun utilityTitle(page: UtilityPage): String = when (page) {
     UtilityPage.PRIVACY -> "Privacy"
     UtilityPage.HELP -> "Help"
     UtilityPage.ABOUT -> "About"
-    UtilityPage.ACTIVITY -> "Activity"
 }

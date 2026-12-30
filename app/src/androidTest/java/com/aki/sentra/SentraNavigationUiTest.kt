@@ -1,7 +1,6 @@
 package com.aki.sentra
 
 import android.content.Context
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.MutableState
@@ -32,9 +31,10 @@ class SentraNavigationUiTest {
         compose.setContent {
             val width = remember { mutableStateOf(widthDp) }
             widthState = width
-            Box(Modifier.requiredWidth(width.value.dp).height(900.dp)) {
-                SentraRedesignedApp(context = appContext)
-            }
+            SentraRedesignedApp(
+                context = appContext,
+                modifier = Modifier.requiredWidth(width.value.dp).height(900.dp)
+            )
         }
     }
 
@@ -44,7 +44,7 @@ class SentraNavigationUiTest {
     }
 
     @Test
-    fun homeOpensAsVisualCommandCenterWithThreePrimaryDestinations() {
+    fun homeOpensAsVisualCommandCenterWithFourPrimaryDestinations() {
         render(390)
         compose.onNodeWithTag("sentra-home-command-center").assertIsDisplayed()
         compose.onNodeWithText("Your world, in one place.").assertIsDisplayed()
@@ -82,7 +82,7 @@ class SentraNavigationUiTest {
     @Test
     fun activityIsAnExplicitAppEventTimelineNotACommunicationsInbox() {
         render(390)
-        compose.onNodeWithText("View activity").performClick()
+        compose.onNodeWithTag("nav-activity").performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodes(hasTestTag("sentra-activity-center")).fetchSemanticsNodes().isNotEmpty()
         }
