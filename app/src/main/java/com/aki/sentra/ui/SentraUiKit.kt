@@ -45,6 +45,31 @@ fun SentraIcon(name: String, modifier: Modifier = Modifier, tint: Color = Fusion
                 drawRoundRect(tint,Offset(s*.12f,s*.12f),androidx.compose.ui.geometry.Size(s*.76f,s*.76f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(s*.16f),style=Stroke(w))
                 line(Offset(s*.5f,s*.22f),Offset(s*.5f,s*.78f)); line(Offset(s*.22f,s*.5f),Offset(s*.78f,s*.5f))
             }
+            "phone" -> {
+                drawRoundRect(tint, Offset(s*.25f,s*.12f), androidx.compose.ui.geometry.Size(s*.5f,s*.76f), cornerRadius=androidx.compose.ui.geometry.CornerRadius(s*.12f), style=Stroke(w))
+                line(Offset(s*.40f,s*.22f),Offset(s*.60f,s*.22f)); drawCircle(tint,s*.025f,Offset(s*.5f,s*.78f))
+            }
+            "contacts" -> {
+                drawCircle(tint,s*.18f,Offset(s*.5f,s*.32f),style=Stroke(w))
+                line(Offset(s*.18f,s*.85f),Offset(s*.18f,s*.72f)); line(Offset(s*.18f,s*.72f),Offset(s*.32f,s*.58f)); line(Offset(s*.32f,s*.58f),Offset(s*.68f,s*.58f)); line(Offset(s*.68f,s*.58f),Offset(s*.82f,s*.72f)); line(Offset(s*.82f,s*.72f),Offset(s*.82f,s*.85f))
+            }
+            "messages" -> {
+                drawRoundRect(tint,Offset(s*.12f,s*.16f),androidx.compose.ui.geometry.Size(s*.76f,s*.58f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(s*.14f),style=Stroke(w))
+                line(Offset(s*.30f,s*.38f),Offset(s*.70f,s*.38f)); line(Offset(s*.30f,s*.52f),Offset(s*.58f,s*.52f)); line(Offset(s*.30f,s*.74f),Offset(s*.20f,s*.88f))
+            }
+            "activity" -> {
+                line(Offset(s*.10f,s*.53f),Offset(s*.29f,s*.53f)); line(Offset(s*.29f,s*.53f),Offset(s*.41f,s*.25f)); line(Offset(s*.41f,s*.25f),Offset(s*.58f,s*.78f)); line(Offset(s*.58f,s*.78f),Offset(s*.70f,s*.47f)); line(Offset(s*.70f,s*.47f),Offset(s*.90f,s*.47f))
+            }
+            "sparkles" -> {
+                line(Offset(s*.5f,s*.08f),Offset(s*.5f,s*.55f)); line(Offset(s*.27f,s*.31f),Offset(s*.73f,s*.31f))
+                line(Offset(s*.78f,s*.60f),Offset(s*.78f,s*.92f)); line(Offset(s*.62f,s*.76f),Offset(s*.94f,s*.76f))
+                line(Offset(s*.20f,s*.67f),Offset(s*.20f,s*.88f)); line(Offset(s*.10f,s*.78f),Offset(s*.30f,s*.78f))
+            }
+            "help" -> {
+                drawCircle(tint,s*.39f,c,style=Stroke(w))
+                line(Offset(s*.39f,s*.36f),Offset(s*.45f,s*.27f)); line(Offset(s*.45f,s*.27f),Offset(s*.58f,s*.27f)); line(Offset(s*.58f,s*.27f),Offset(s*.64f,s*.36f)); line(Offset(s*.64f,s*.36f),Offset(s*.50f,s*.53f))
+                drawCircle(tint,s*.035f,Offset(s*.5f,s*.70f))
+            }
             "settings" -> {
                 drawCircle(tint,s*.31f,c,style=Stroke(w)); drawCircle(tint,s*.1f,c)
                 for (i in 0..7) { val a=i*0.785398f; line(Offset(c.x+kotlin.math.cos(a)*s*.36f,c.y+kotlin.math.sin(a)*s*.36f),Offset(c.x+kotlin.math.cos(a)*s*.45f,c.y+kotlin.math.sin(a)*s*.45f)) }
