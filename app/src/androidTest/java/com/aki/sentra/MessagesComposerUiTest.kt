@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -41,7 +42,7 @@ class MessagesComposerUiTest {
             }
         }
         compose.onNodeWithText("Workspace").performClick()
-        compose.onNodeWithText("Secure messages").performClick()
+        compose.onNodeWithText("Secure messages").performScrollTo().performClick()
         compose.onNodeWithText("Compose a message").assertIsDisplayed()
     }
 
