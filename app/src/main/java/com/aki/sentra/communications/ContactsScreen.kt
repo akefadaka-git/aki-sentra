@@ -79,14 +79,17 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
         query.isBlank() || it.name.contains(query, true) || it.phones.any { value -> value.contains(query, true) } || it.emails.any { value -> value.contains(query, true) }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("CONTACTS", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        Text("Your people, managed on this device", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                Text("Contacts",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                Text("Your on-device address book",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+            }
+            FilledTonalButton(enabled=readAllowed && writeAllowed,onClick={editing=null;name="";phone="";email="";editorOpen=true},modifier=Modifier.testTag("contacts-create")) { Text("Add") }
+        }
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth().testTag("contacts-search"), singleLine = true, label = { Text("Search contacts") })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(enabled = readAllowed && writeAllowed, onClick = {
-                editing = null; name = ""; phone = ""; email = ""; editorOpen = true
-            }, modifier = Modifier.weight(1f).testTag("contacts-create")) { Text("Create contact") }
-            OutlinedButton(onClick = { refresh(force = true) }, enabled = !loading) { Text("Refresh") }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            Text("${visible.size} ${if(visible.size==1) "contact" else "contacts"}",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelMedium)
+            TextButton(onClick={refresh(force=true)},enabled=!loading) { Text("Refresh") }
         }
         if (!readAllowed || !writeAllowed) {
             Card(Modifier.fillMaxWidth()) {
@@ -96,8 +99,8 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
                     Button(onClick = { permissionLauncher.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)) }) { Text("Allow contacts access") }
                 }
             }
-        } else if (loading) CircularProgressIndicator()
-        else if (error != null) {
+        } else if (loading && contacts.isEmpty()) CircularProgressIndicator()
+        else if (error != null && contacts.isEmpty()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Contacts unavailable", fontWeight = FontWeight.SemiBold)
@@ -133,8 +136,7 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
                                 Text(contact.phones.firstOrNull() ?: contact.emails.firstOrNull() ?: "No contact details", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                                 if (contact.starred) Text("Favorite", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                             }
-                            TextButton(onClick = { details = contact }, modifier = Modifier.testTag("contacts-details-${contact.id}")) { Text("Details") }
-                            Box {
+                             Box {
                                 TextButton(onClick = { menuExpanded = true }, modifier = Modifier.testTag("contacts-actions-${contact.id}")) { Text("⋮") }
                                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                                     DropdownMenuItem(text = { Text("Call") }, enabled = !contact.phone.isNullOrBlank(), onClick = {
