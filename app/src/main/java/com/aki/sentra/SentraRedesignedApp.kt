@@ -16,6 +16,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -140,7 +142,7 @@ fun SentraRedesignedApp(context: Context) {
                                 Modifier.width(204.dp).fillMaxHeight().background(colors.surface).padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text("YOUR SPACE", style = MaterialTheme.typography.labelSmall, color = colors.primary, letterSpacing = 1.5.sp)
+                                Text("YOUR SPACE", modifier = Modifier.testTag("sentra-expanded-navigation-title"), style = MaterialTheme.typography.labelSmall, color = colors.primary, letterSpacing = 1.5.sp)
                                 SentraDestination.entries.forEach { item ->
                                     NavigationDrawerItem(
                                         label = { Text(item.label) },
@@ -493,7 +495,7 @@ private fun FamilyHub() {
 
 @Composable
 private fun ActivityCenter() {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("YOUR TIMELINE", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp)
         Text("Activity", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         GlassPanel(Modifier.fillMaxWidth()) {

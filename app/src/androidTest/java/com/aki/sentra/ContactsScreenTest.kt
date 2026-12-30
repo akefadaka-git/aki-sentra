@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -348,11 +349,11 @@ class ContactsScreenTest {
         compose.waitUntil(timeoutMillis = 15_000) {
             compose.runOnIdle {
                 editActionAvailable =
-                    compose.onAllNodesWithText("Edit").fetchSemanticsNodes().isNotEmpty()
+                    compose.onAllNodesWithTag("contacts-actions-${created.id}").fetchSemanticsNodes().isNotEmpty()
             }
             editActionAvailable
         }
-        compose.onNodeWithText("⋮").performClick()
+        compose.onNodeWithTag("contacts-actions-${created.id}").performClick()
         compose.onNodeWithText("Edit").assertIsDisplayed().performClick()
         compose.onNodeWithText("Name").performTextClearance()
         compose.onNodeWithText("Name").performTextInput("SENTRA Contact Updated")

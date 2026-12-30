@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -47,8 +48,8 @@ class SentraNavigationUiTest {
         compose.onNodeWithTag("sentra-home-command-center").assertIsDisplayed()
         compose.onNodeWithText("Your world, in one place.").assertIsDisplayed()
         compose.onNodeWithText("SENTRA CORE").assertIsDisplayed()
-        listOf("Home", "Phone", "Family").forEach {
-            compose.onNodeWithText(it).assertExists()
+        listOf("nav-home", "nav-phone", "nav-family").forEach {
+            compose.onNodeWithTag(it).assertIsDisplayed()
         }
         compose.onNodeWithTag("sentra-bottom-navigation").assertExists()
     }
@@ -81,8 +82,8 @@ class SentraNavigationUiTest {
     fun activityIsAnExplicitAppEventTimelineNotACommunicationsInbox() {
         render(390)
         compose.onNodeWithText("View activity").performClick()
-        compose.onNodeWithText("Your activity stays yours").assertIsDisplayed()
-        compose.onNodeWithText("No Activity events have been recorded by this build.").assertIsDisplayed()
+        compose.onNodeWithText("Your activity stays yours").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("No Activity events have been recorded by this build.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("No SMS inbox, call history or passive communication monitoring is accessed.", substring = true).assertExists()
     }
 
@@ -94,7 +95,7 @@ class SentraNavigationUiTest {
 
         compose.onNodeWithTag("sentra-assistant-entry").assertHasClickAction().performClick()
         compose.onNodeWithText("SENTRA Assistant").assertExists()
-        compose.onNodeWithText("No personal content is transmitted.", substring = true).assertExists()
+        compose.onNodeWithText("does not transmit personal content.", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -106,7 +107,7 @@ class SentraNavigationUiTest {
         compose.onNodeWithTag("sentra-navigation-rail").assertExists()
 
         resize(1100)
-        compose.onNodeWithText("YOUR SPACE").assertExists()
+        compose.onNodeWithTag("sentra-expanded-navigation-title").assertIsDisplayed()
         compose.onNodeWithTag("sentra-navigation-rail").assertDoesNotExist()
     }
 
