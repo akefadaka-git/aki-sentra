@@ -136,7 +136,7 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
                                 }) { Text("Edit") }
                                 TextButton(enabled = contact.sentraManaged, onClick = { deleting = contact }) { Text("Delete") }
                             }
-                            if (!contact.sentraManaged) Text("Managed by another device account. SENTRA will not alter or delete synced records.",
+                            if (!contact.sentraManaged) Text("Managed by another device account. Editing saves a separate SENTRA-managed local copy; the original synced record is not changed or deleted.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -151,6 +151,9 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
         onDismissRequest = { editorOpen = false },
         title = { Text(if (editing == null) "Create contact" else "Edit contact") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (editing?.sentraManaged == false) {
+                Text("This contact belongs to another device account. Saving creates a separate SENTRA-managed local copy; the original synced record is left unchanged.")
+            }
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true)
             OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone") }, supportingText = { Text("Add multiple numbers on separate lines") })
             OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, supportingText = { Text("Add multiple addresses on separate lines") })
