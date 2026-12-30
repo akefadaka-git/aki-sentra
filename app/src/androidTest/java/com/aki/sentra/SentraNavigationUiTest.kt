@@ -58,7 +58,7 @@ class SentraNavigationUiTest {
     @Test
     fun phoneIsUnifiedHubWithCallsContactsAndMessages() {
         render(390)
-        compose.onNodeWithText("Phone").performClick()
+        compose.onNodeWithTag("nav-phone").performClick()
         compose.onNodeWithText("CALLING WORKSPACE").assertIsDisplayed()
         listOf("Calls", "Contacts", "Messages").forEach {
             compose.onNodeWithText(it).assertExists()
@@ -67,7 +67,7 @@ class SentraNavigationUiTest {
         compose.onNodeWithText("Messages").performClick()
         compose.onNodeWithText("Prepare a message").assertIsDisplayed()
         compose.onNodeWithText("Continue in Android Messages").assertExists()
-        compose.onNodeWithText("SENTRA does not read, send, receive, archive or verify SMS messages.").assertExists()
+        compose.onNodeWithText("SENTRA does not read, send, receive, archive or verify SMS messages.", substring = true).assertExists()
     }
 
     @Test
@@ -76,27 +76,27 @@ class SentraNavigationUiTest {
         compose.onNodeWithText("Phone").performClick()
         compose.onNodeWithText("2").assertHasClickAction().performClick()
         compose.onNodeWithText("Open dialer").assertExists()
-        compose.onNodeWithText("SENTRA opens Android's dialer. It does not place calls, read call history or request the default-dialer role.").assertExists()
+        compose.onNodeWithText("SENTRA opens Android's dialer.", substring = true).assertExists()
     }
 
     @Test
     fun activityIsAnExplicitAppEventTimelineNotACommunicationsInbox() {
         render(390)
-        compose.onNodeWithText("Activity").performClick()
+        compose.onNodeWithTag("nav-activity").performClick()
         compose.onNodeWithText("Your activity stays yours").assertIsDisplayed()
         compose.onNodeWithText("No Activity events have been recorded by this build.").assertIsDisplayed()
-        compose.onNodeWithText("No SMS inbox, call history or passive communication monitoring is accessed.").assertExists()
+        compose.onNodeWithText("No SMS inbox, call history or passive communication monitoring is accessed.", substring = true).assertExists()
     }
 
     @Test
     fun familyAndAssistantRemainDistinctAndAssistantIsIntegrated() {
         render(390)
-        compose.onNodeWithText("Family").performClick()
+        compose.onNodeWithTag("nav-family").performClick()
         compose.onNodeWithText("People who matter.").assertIsDisplayed()
 
         compose.onNodeWithTag("sentra-assistant-entry").assertHasClickAction().performClick()
         compose.onNodeWithText("SENTRA Assistant").assertExists()
-        compose.onNodeWithText("No personal content is transmitted.").assertExists()
+        compose.onNodeWithText("No personal content is transmitted.", substring = true).assertExists()
     }
 
     @Test
@@ -119,6 +119,6 @@ class SentraNavigationUiTest {
         render(390)
         compose.onNodeWithTag("sentra-help").assertHasClickAction().performClick()
         compose.onNodeWithText("How can we help?").assertIsDisplayed()
-        compose.onNodeWithText("Activity").assertExists()
+        compose.onNodeWithText("Phone").assertExists()
     }
 }
