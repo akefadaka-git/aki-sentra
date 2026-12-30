@@ -52,6 +52,7 @@ private enum class PhoneSection(val label: String, val icon: String) {
 }
 private enum class UtilityPage { SETTINGS, PERMISSIONS, PRIVACY, HELP, ABOUT }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SentraRedesignedApp(context: Context) {
     var destination by rememberSaveable { mutableStateOf(SentraDestination.HOME) }
@@ -117,7 +118,7 @@ fun SentraRedesignedApp(context: Context) {
                         onHelp = { utilityPage = UtilityPage.HELP }
                     )
                     Row(Modifier.fillMaxSize()) {
-                        if (medium && utilityPage == null) {
+                        if (medium && !expanded && utilityPage == null) {
                             NavigationRail(
                                 modifier = Modifier.testTag("sentra-navigation-rail"),
                                 containerColor = colors.surface
@@ -169,6 +170,7 @@ fun SentraRedesignedApp(context: Context) {
                                         onOpenPhone = { destination = SentraDestination.PHONE; phoneSection = it },
                                         onOpenFamily = { destination = SentraDestination.FAMILY },
                                         onOpenActivity = { destination = SentraDestination.ACTIVITY },
+                                        onPrivacy = { utilityPage = UtilityPage.PRIVACY },
                                         onAssistant = { assistantOpen = true }
                                     )
                                     SentraDestination.PHONE -> PhoneHub(context, phoneSection) { phoneSection = it }
@@ -235,6 +237,7 @@ private fun HomeCommandCenter(
     onOpenPhone: (PhoneSection) -> Unit,
     onOpenFamily: () -> Unit,
     onOpenActivity: () -> Unit,
+    onPrivacy: () -> Unit,
     onAssistant: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -301,7 +304,7 @@ private fun HomeCommandCenter(
                         Text("Privacy & owner control", fontWeight = FontWeight.SemiBold)
                         Text("Review permissions and local-data boundaries.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(onClick = onOpenActivity) { Text("Review") }
+                    TextButton(onClick = onPrivacy) { Text("Review") }
                 }
             }
         }
