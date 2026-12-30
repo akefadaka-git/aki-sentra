@@ -8,9 +8,12 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithText
@@ -83,7 +86,7 @@ class SentraNavigationUiTest {
         render(390)
         compose.onNodeWithText("View activity").performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodesWithTag("sentra-activity-center").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasTestTag("sentra-activity-center")).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("sentra-activity-center").assertIsDisplayed()
         compose.onNodeWithText("Your activity stays yours").assertExists()
@@ -112,7 +115,7 @@ class SentraNavigationUiTest {
 
         render(1100)
         compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodesWithTag("sentra-expanded-navigation-title").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasTestTag("sentra-expanded-navigation-title")).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("sentra-expanded-navigation-title").assertIsDisplayed()
         compose.onNodeWithTag("sentra-navigation-rail").assertDoesNotExist()
