@@ -28,13 +28,13 @@ import com.aki.sentra.ui.theme.SentraFusion
 import com.aki.sentra.ui.theme.SentraTheme
 
 private enum class SentraPage(val title: String, val icon: String) {
-    HOME("Home","home"), PHONE("Phone","phone"), FAMILY("Family","family"),
+    HOME("Home","home"), PHONE("Phone","phone"), FAMILY("Family","family"), ACTIVITY("Activity","activity"),
     CONTACTS("Contacts","family"), CALLS("Calls","workspace"), MESSAGES("Messages","workspace"), VAULT("Sentra Vault","shield"),
     IROKA("IROKA Intelligence","workspace"), SETTINGS("Settings","settings"),
     PERMISSIONS("Permissions","shield"), PRIVACY("Privacy & data","shield"),
     APPEARANCE("Appearance","settings"), LANGUAGE("Language","workspace"), DIAGNOSTICS("Diagnostics","workspace")
 }
-private val primaryTabs = listOf(SentraPage.HOME, SentraPage.PHONE, SentraPage.FAMILY)
+private val primaryTabs = listOf(SentraPage.HOME, SentraPage.PHONE, SentraPage.FAMILY, SentraPage.ACTIVITY)
 
 @Composable
 fun SentraApp(context: Context, smsComposerLauncher: (Intent) -> Boolean = { intent ->
@@ -57,6 +57,7 @@ fun SentraApp(context: Context, smsComposerLauncher: (Intent) -> Boolean = { int
         val colors = MaterialTheme.colorScheme
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 600.dp
+            val expanded = maxWidth >= 960.dp
             Scaffold(
                 contentWindowInsets=WindowInsets.safeDrawing,
                 containerColor=colors.background,
@@ -91,7 +92,14 @@ fun SentraApp(context: Context, smsComposerLauncher: (Intent) -> Boolean = { int
                         Spacer(Modifier.height(8.dp))
                     }
                     Row(Modifier.weight(1f).fillMaxWidth()) {
-                        if(wide) NavigationRail(modifier=Modifier.testTag("sentra-navigation-rail"), containerColor=colors.surface) {
+                        if(wide && expanded) {
+                            Column(Modifier.width(220.dp).fillMaxHeight().testTag("sentra-expanded-navigation").padding(12.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Text("AKI SENTRA", modifier=Modifier.padding(horizontal=12.dp, vertical=16.dp).testTag("sentra-expanded-navigation-title"), fontWeight=FontWeight.Black, color=colors.primary)
+                                primaryTabs.forEach { tab ->
+                                    NavigationDrawerItem(label={Text(tab.title)}, selected=page==tab || (tab==SentraPage.PHONE && page in listOf(SentraPage.CONTACTS,SentraPage.CALLS,SentraPage.MESSAGES)), onClick={page=tab}, icon={SentraIcon(tab.icon)})
+                                }
+                            }
+                        } else if(wide) NavigationRail(modifier=Modifier.testTag("sentra-navigation-rail"), containerColor=colors.surface) {
                             primaryTabs.forEach { tab ->
                                 NavigationRailItem(selected=page==tab || (tab==SentraPage.PHONE && page in listOf(SentraPage.CONTACTS,SentraPage.CALLS,SentraPage.MESSAGES)),onClick={page=tab},icon={SentraIcon(tab.icon)},label={Text(tab.title)})
                             }
@@ -101,6 +109,7 @@ fun SentraApp(context: Context, smsComposerLauncher: (Intent) -> Boolean = { int
                                 SentraPage.HOME -> HomePage(open={page=it},notify={dialogTitle=it})
                                 SentraPage.PHONE -> PhonePage(assistant={dialogTitle="Assistant · Phone"})
                                 SentraPage.FAMILY -> FamilyPage(notify={dialogTitle=it})
+                                SentraPage.ACTIVITY -> ActivityPage()
                                 
                                 SentraPage.CONTACTS -> ContactsScreen(context=context)
                                 SentraPage.CALLS -> CapabilityPage("Smart calling","A focused calling workspace with owner-controlled integration boundaries.","NOT ACTIVE",listOf("No default-dialer role is requested.","No call screening, interception or recording is active.","Telecom integration requires a separately reviewed implementation."))
@@ -152,7 +161,22 @@ private fun HomePage(open:(SentraPage)->Unit,notify:(String)->Unit) {
         SentraFeatureCard("Sentra Vault","Private records space · implementation pending","shield","LOCKED"){open(SentraPage.VAULT)}
         SentraFeatureCard("Owner controls","Permissions, privacy and device preferences","settings","READY"){open(SentraPage.SETTINGS)}
         SentraFeatureCard("Assistant","Contextual help with local-first boundaries","sparkles","OFFLINE PREVIEW"){notify("Assistant · Home")}
+        SentraFeatureCard("Activity","A local-only record of events SENTRA is authorized to collect","workspace","LOCAL ONLY"){open(SentraPage.ACTIVITY)}
+        OutlinedButton(onClick={open(SentraPage.ACTIVITY),modifier=Modifier.fillMaxWidth().testTag("home-view-activity")){Text("View activity")}
         OutlinedButton(onClick={notify("Quick actions")},modifier=Modifier.fillMaxWidth()){Text("Open quick actions")}
+    }
+}
+
+
+@Composable
+private fun ActivityPage() {
+    PageFrame {
+        Column(Modifier.fillMaxWidth().testTag("sentra-activity-center"), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            SentraSectionHeading("LOCAL ACTIVITY","Your activity stays yours")
+            Text("Only events SENTRA is explicitly authorized to collect may appear here. This build has not recorded any Activity events.", color=MaterialTheme.colorScheme.onSurfaceVariant)
+            SentraInfoCard("Activity timeline","No Activity events have been recorded by this build.")
+            SentraInfoCard("Privacy boundary","No SMS inbox, call history or passive communication monitoring is accessed.")
+        }
     }
 }
 
