@@ -84,7 +84,7 @@ fun SentraApp(context: Context, smsComposerLauncher: (Intent) -> Boolean = { int
                         }
                         IconButton(onClick={searchOpen=!searchOpen}, modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).semantics { contentDescription = "Search SENTRA workspace" }) { Text(if(searchOpen) "×" else "⌕",fontSize=25.sp,color=colors.primary) }
                         IconButton(onClick={dialogTitle="Notification center"}, modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).semantics { contentDescription = "Open notification center" }) { Text("◉",fontSize=21.sp,color=colors.primary) }
-                        SentraAvatar()
+                        IconButton(onClick={page=SentraPage.SETTINGS},modifier=Modifier.size(48.dp).semantics { contentDescription = "Open settings and owner controls" }) { SentraAvatar(size=38.dp) }
                     }
                     if(searchOpen) {
                         OutlinedTextField(value=searchText,onValueChange={searchText=it},modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp),singleLine=true,label={Text("Search SENTRA workspace")},placeholder={Text("Find a page or capability")})
@@ -93,7 +93,7 @@ fun SentraApp(context: Context, smsComposerLauncher: (Intent) -> Boolean = { int
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         if(wide) NavigationRail(modifier=Modifier.testTag("sentra-navigation-rail"), containerColor=colors.surface) {
                             primaryTabs.forEach { tab ->
-                                NavigationRailItem(selected=page==tab || (tab==SentraPage.WORKSPACE && page in listOf(SentraPage.CALLS,SentraPage.MESSAGES,SentraPage.VAULT,SentraPage.IROKA)),onClick={page=tab},icon={SentraIcon(tab.icon)},label={Text(tab.title)})
+                                NavigationRailItem(selected=page==tab || (tab==SentraPage.PHONE && page in listOf(SentraPage.CONTACTS,SentraPage.CALLS,SentraPage.MESSAGES)),onClick={page=tab},icon={SentraIcon(tab.icon)},label={Text(tab.title)})
                             }
                         }
                         Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -172,6 +172,7 @@ private fun FamilyPage(notify:(String)->Unit) {
 
 @Composable
 private fun PhonePage(assistant:()->Unit) {
+    val phoneContext = LocalContext.current
     var section by rememberSaveable { mutableStateOf(SentraPage.CALLS) }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -190,9 +191,9 @@ private fun PhonePage(assistant:()->Unit) {
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when(section) {
-                SentraPage.CONTACTS -> ContactsScreen(context=LocalContext.current)
+                SentraPage.CONTACTS -> ContactsScreen(context=phoneContext)
                 SentraPage.CALLS -> CapabilityPage("Calling","Start calls through Android's calling experience. SENTRA does not intercept or record calls.","CALLING WORKSPACE",listOf("No default-dialer role is requested.","No call screening, interception, recording or call-log access is introduced.","Select a contact to hand off a call to Android's dialer."))
-                SentraPage.MESSAGES -> MessagesScreen(onLaunchComposer={ intent -> try { LocalContext.current.startActivity(intent); true } catch (_: android.content.ActivityNotFoundException) { false } })
+                SentraPage.MESSAGES -> MessagesScreen(onLaunchComposer={ intent -> try { phoneContext.startActivity(intent); true } catch (_: android.content.ActivityNotFoundException) { false } })
                 else -> Unit
             }
         }
