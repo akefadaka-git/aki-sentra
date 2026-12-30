@@ -57,10 +57,10 @@ private enum class UtilityPage { SETTINGS, PERMISSIONS, PRIVACY, HELP, ABOUT }
 @Composable
 fun SentraRedesignedApp(
     context: Context,
+    modifier: Modifier = Modifier,
     smsComposerLauncher: (Intent) -> Boolean = { intent ->
         try { context.startActivity(intent); true } catch (_: ActivityNotFoundException) { false }
     },
-    modifier: Modifier = Modifier.fillMaxSize(),
     windowWidthOverride: androidx.compose.ui.unit.Dp? = null
 ) {
     var destination by rememberSaveable { mutableStateOf(SentraDestination.HOME) }
@@ -81,7 +81,7 @@ fun SentraRedesignedApp(
 
     SentraTheme(dark = dark) {
         val colors = MaterialTheme.colorScheme
-        BoxWithConstraints(modifier.background(colors.background)) {
+        BoxWithConstraints(modifier.fillMaxSize().background(colors.background)) {
             val navigationWidth = windowWidthOverride ?: maxWidth
             val expanded = navigationWidth >= 1000.dp
             val medium = navigationWidth >= 700.dp

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.core.net.toUri
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
@@ -218,7 +219,7 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
                     if (!contact.photoUri.isNullOrBlank()) {
                         AndroidView(
                             factory = { viewContext -> ImageView(viewContext).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
-                            update = { image -> runCatching { image.setImageURI(Uri.parse(contact.photoUri)) } },
+                            update = { image -> runCatching { image.setImageURI(contact.photoUri?.toUri()) } },
                             modifier = Modifier.size(96.dp)
                         )
                     }
