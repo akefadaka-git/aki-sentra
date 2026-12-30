@@ -162,7 +162,7 @@ private fun HomePage(open:(SentraPage)->Unit,notify:(String)->Unit) {
         SentraFeatureCard("Owner controls","Permissions, privacy and device preferences","settings","READY"){open(SentraPage.SETTINGS)}
         SentraFeatureCard("Assistant","Contextual help with local-first boundaries","sparkles","OFFLINE PREVIEW"){notify("Assistant · Home")}
         SentraFeatureCard("Activity","A local-only record of events SENTRA is authorized to collect","workspace","LOCAL ONLY"){open(SentraPage.ACTIVITY)}
-        OutlinedButton(onClick={open(SentraPage.ACTIVITY),modifier=Modifier.fillMaxWidth().testTag("home-view-activity")){Text("View activity")}
+        OutlinedButton(onClick={open(SentraPage.ACTIVITY)},modifier=Modifier.fillMaxWidth().testTag("home-view-activity")){Text("View activity")}
         OutlinedButton(onClick={notify("Quick actions")},modifier=Modifier.fillMaxWidth()){Text("Open quick actions")}
     }
 }
