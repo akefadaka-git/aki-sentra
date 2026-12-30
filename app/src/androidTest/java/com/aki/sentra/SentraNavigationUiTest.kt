@@ -8,18 +8,14 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
@@ -37,7 +33,7 @@ class SentraNavigationUiTest {
             val width = remember { mutableStateOf(widthDp) }
             widthState = width
             Box(Modifier.requiredWidth(width.value.dp).height(900.dp)) {
-                SentraApp(context = appContext)
+                SentraRedesignedApp(context = appContext)
             }
         }
     }
@@ -48,15 +44,63 @@ class SentraNavigationUiTest {
     }
 
     @Test
-    fun dashboardIsTheInitialRouteAndShowsSystemOverview() {
+    fun homeOpensAsVisualCommandCenterWithFourPrimaryDestinations() {
         render(390)
-        compose.onNodeWithText("Dashboard").assertIsDisplayed()
-        compose.onNodeWithText("Your personal security space").assertIsDisplayed()
-        compose.onNodeWithText("SYSTEM OVERVIEW").assertExists()
+        compose.onNodeWithTag("sentra-home-command-center").assertExists()
+        compose.onNodeWithText("Your world, in one place.").assertIsDisplayed()
+        compose.onNodeWithText("SENTRA CORE").assertIsDisplayed()
+        listOf("Home", "Phone", "Family", "Activity").forEach {
+            compose.onNodeWithText(it).assertExists()
+        }
+        compose.onNodeWithTag("sentra-bottom-navigation").assertExists()
     }
 
     @Test
-    fun compactWidthUsesBottomNavigationAndWideWidthUsesNavigationRail() {
+    fun phoneIsUnifiedHubWithCallsContactsAndMessages() {
+        render(390)
+        compose.onNodeWithText("Phone").performClick()
+        compose.onNodeWithText("CALLING WORKSPACE").assertIsDisplayed()
+        listOf("Calls", "Contacts", "Messages").forEach {
+            compose.onNodeWithText(it).assertExists()
+        }
+
+        compose.onNodeWithText("Messages").performClick()
+        compose.onNodeWithText("Prepare a message").assertIsDisplayed()
+        compose.onNodeWithText("Continue in Android Messages").assertExists()
+        compose.onNodeWithText("SENTRA does not read, send, receive, archive or verify SMS messages.").assertExists()
+    }
+
+    @Test
+    fun callsKeypadOnlyOffersAndroidDialerHandoff() {
+        render(390)
+        compose.onNodeWithText("Phone").performClick()
+        compose.onNodeWithText("2").assertHasClickAction().performClick()
+        compose.onNodeWithText("Open dialer").assertExists()
+        compose.onNodeWithText("SENTRA opens Android's dialer. It does not place calls, read call history or request the default-dialer role.").assertExists()
+    }
+
+    @Test
+    fun activityIsAnExplicitAppEventTimelineNotACommunicationsInbox() {
+        render(390)
+        compose.onNodeWithText("Activity").performClick()
+        compose.onNodeWithText("Your activity stays yours").assertIsDisplayed()
+        compose.onNodeWithText("No Activity events have been recorded by this build.").assertIsDisplayed()
+        compose.onNodeWithText("No SMS inbox, call history or passive communication monitoring is accessed.").assertExists()
+    }
+
+    @Test
+    fun familyAndAssistantRemainDistinctAndAssistantIsIntegrated() {
+        render(390)
+        compose.onNodeWithText("Family").performClick()
+        compose.onNodeWithText("People who matter.").assertIsDisplayed()
+
+        compose.onNodeWithTag("sentra-assistant-entry").assertHasClickAction().performClick()
+        compose.onNodeWithText("SENTRA Assistant").assertExists()
+        compose.onNodeWithText("No personal content is transmitted.").assertExists()
+    }
+
+    @Test
+    fun compactMediumAndExpandedLayoutsUseResponsiveNavigation() {
         render(390)
         compose.onNodeWithTag("sentra-bottom-navigation").assertExists()
         compose.onNodeWithTag("sentra-navigation-rail").assertDoesNotExist()
@@ -64,145 +108,17 @@ class SentraNavigationUiTest {
         resize(800)
         compose.onNodeWithTag("sentra-navigation-rail").assertExists()
         compose.onNodeWithTag("sentra-bottom-navigation").assertDoesNotExist()
+
+        resize(1100)
+        compose.onNodeWithText("YOUR SPACE").assertExists()
+        compose.onNodeWithTag("sentra-navigation-rail").assertDoesNotExist()
     }
 
     @Test
-    fun primaryNavigationOpensHomeFamilyWorkspaceAndSettings() {
+    fun helpAndPrivacyControlsAreReachableFromTheShell() {
         render(390)
-        compose.onNodeWithText("Family").performClick()
-        compose.onNodeWithText("Family protection").assertExists()
-
-        compose.onNodeWithText("Workspace").performClick()
-        compose.onNodeWithText("Your workspace").assertExists()
-
-        compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText("Settings & preferences").assertExists()
-
-        compose.onNodeWithText("Home").performClick()
-        compose.onNodeWithText("Your personal security space").assertExists()
-    }
-
-    @Test
-    fun workspaceRoutesExposeEveryCapabilityAndItsTrueState() {
-        render(390)
-        compose.onNodeWithText("Workspace").performClick()
-
-        compose.onNodeWithText("Smart calling").assertExists()
-        compose.onNodeWithText("Secure messages").assertExists()
-        compose.onAllNodesWithText("NOT ACTIVE").assertCountEquals(2)
-
-        compose.onNodeWithText("Workspace").performClick()
-        compose.onNodeWithText("Sentra Vault").performClick()
-        compose.onNodeWithText("LOCKED · NOT IMPLEMENTED").assertExists()
-
-        compose.onNodeWithText("Workspace").performClick()
-        compose.onNodeWithText("IROKA Intelligence").performClick()
-        compose.onNodeWithText("OFFLINE · NOT CONNECTED").assertExists()
-    }
-
-    @Test
-    fun settingsRoutesExposePrivacyAppearanceLanguageAndDiagnostics() {
-        render(390)
-        compose.onNodeWithText("Settings").performClick()
-
-        compose.onNodeWithText("Privacy & data").performClick()
-        compose.onNodeWithText("LOCAL-FIRST POLICY").assertExists()
-
-        compose.onNodeWithText("Settings").performClick()
-        val appearanceCard = compose.onNodeWithText("Appearance")
-        appearanceCard.assertExists()
-            .performScrollTo()
-            .assertIsDisplayed()
-            .assertHasClickAction()
-        appearanceCard.performClick()
-        compose.onNodeWithText("AKI Fusion appearance").assertExists()
-
-        compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText("Language").performClick()
-        compose.onNodeWithText("Amharic-first foundation").assertExists()
-
-        compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText("Diagnostics").performClick()
-        compose.onNodeWithText("Diagnostics").assertExists()
-    }
-
-    @Test
-    fun settingsAppearanceTransitionDiagnosticAfterPrivacyReturn() {
-        render(390)
-
-        compose.onNodeWithText("Settings")
-            .assertHasClickAction()
-            .performClick()
-        compose.onNodeWithText("Settings & preferences").assertExists()
-
-        compose.onNodeWithText("Privacy & data")
-            .assertHasClickAction()
-            .performClick()
-        compose.onNodeWithText("LOCAL-FIRST POLICY").assertExists()
-
-        compose.onNodeWithText("Settings")
-            .assertHasClickAction()
-            .performClick()
-        compose.onNodeWithText("Settings & preferences").assertExists()
-
-        val appearanceCard = compose.onNodeWithText("Appearance")
-        appearanceCard.assertExists()
-            .performScrollTo()
-            .assertIsDisplayed()
-            .assertHasClickAction()
-        appearanceCard.performClick()
-        compose.waitForIdle()
-
-        compose.onNodeWithText("AKI Fusion appearance").assertExists()
-        compose.onNodeWithText("DESIGN SYSTEM").assertExists()
-    }
-
-    @Test
-    fun notificationDialogOpensAndDismissesWithoutClaimingDelivery() {
-        render(390)
-        compose.onNodeWithContentDescription("Open notification center")
-            .assertHasClickAction()
-            .performClick()
-
-        compose.onNodeWithText("Notification center").assertExists()
-        compose.onNodeWithText(
-            "This surface is part of the SENTRA interface foundation. No message delivery, external service, emergency alert or background action is performed by this preview."
-        ).assertExists()
-
-        compose.onNodeWithText("Close").performClick()
-        compose.onNodeWithText("Notification center").assertDoesNotExist()
-    }
-
-    @Test
-    fun searchControlHasAccessibleNameAndOpensSearchField() {
-        render(390)
-        val search = compose.onNodeWithContentDescription("Search SENTRA workspace")
-        search.assertHasClickAction()
-        search.performClick()
-        compose.onNodeWithText("Search SENTRA workspace").assertExists()
-    }
-
-    @Test
-    fun primaryNavigationAndIconControlsExposeAccessibleActionsAndTouchTargets() {
-        render(390)
-        compose.onNodeWithText("Family").assertHasClickAction()
-        compose.onNodeWithText("Workspace").assertHasClickAction()
-        compose.onNodeWithText("Settings").assertHasClickAction()
-
-        compose.onNodeWithContentDescription("Search SENTRA workspace")
-            .assertHasClickAction()
-            .assertHeightIsAtLeast(48.dp)
-        compose.onNodeWithContentDescription("Open notification center")
-            .assertHasClickAction()
-            .assertHeightIsAtLeast(48.dp)
-    }
-
-    @Test
-    fun wideNavigationRemainsInteractive() {
-        render(800)
-        compose.onNodeWithText("Family").assertHasClickAction().performClick()
-        compose.onNodeWithText("Family protection").assertExists()
-        compose.onNodeWithText("Workspace").assertHasClickAction().performClick()
-        compose.onNodeWithText("Your workspace").assertExists()
+        compose.onNodeWithTag("sentra-help").assertHasClickAction().performClick()
+        compose.onNodeWithText("How can we help?").assertIsDisplayed()
+        compose.onNodeWithText("Activity").assertExists()
     }
 }
