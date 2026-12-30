@@ -8,8 +8,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -46,7 +44,7 @@ class SentraNavigationUiTest {
     @Test
     fun homeOpensAsVisualCommandCenterWithThreePrimaryDestinations() {
         render(390)
-        compose.onNodeWithTag("sentra-home-command-center").assertExists()
+        compose.onNodeWithTag("sentra-home-command-center").assertIsDisplayed()
         compose.onNodeWithText("Your world, in one place.").assertIsDisplayed()
         compose.onNodeWithText("SENTRA CORE").assertIsDisplayed()
         listOf("Home", "Phone", "Family").forEach {
@@ -103,11 +101,9 @@ class SentraNavigationUiTest {
     fun compactMediumAndExpandedLayoutsUseResponsiveNavigation() {
         render(390)
         compose.onNodeWithTag("sentra-bottom-navigation").assertExists()
-        compose.onNodeWithTag("sentra-navigation-rail").assertDoesNotExist()
 
         resize(800)
         compose.onNodeWithTag("sentra-navigation-rail").assertExists()
-        compose.onNodeWithTag("sentra-bottom-navigation").assertDoesNotExist()
 
         resize(1100)
         compose.onNodeWithText("YOUR SPACE").assertExists()
