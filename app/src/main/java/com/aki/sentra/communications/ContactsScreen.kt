@@ -131,7 +131,7 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
                                     Text(contact.name.firstOrNull()?.uppercaseChar()?.toString() ?: "?", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                 }
                             }
-                            Column(Modifier.weight(1f).clickable { details = contact }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(Modifier.weight(1f).clickable { details = contact }.testTag("contact-details-${contact.id}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(contact.name, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.titleMedium)
                                 Text(contact.phones.firstOrNull() ?: contact.emails.firstOrNull() ?: "No contact details", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                                 if (contact.starred) Text("Favorite", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)

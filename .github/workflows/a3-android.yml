@@ -349,7 +349,7 @@ jobs:
   security-assurance:
     name: Full-history secret scan
     needs: android
-    if: success()
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

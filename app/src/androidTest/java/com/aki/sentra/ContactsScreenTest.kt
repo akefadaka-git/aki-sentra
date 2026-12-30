@@ -322,7 +322,7 @@ class ContactsScreenTest {
             return persistedWithinTimeout
         }
 
-        compose.onNodeWithText("Create contact").performClick()
+        compose.onNodeWithTag("contacts-create").performClick()
         compose.onNodeWithText("Name").performTextInput("SENTRA Contact Test")
         compose.onNodeWithText("Phone").performTextInput("+251911000099")
         compose.onNodeWithText("Email").performTextInput("sentra-test@example.test")
@@ -342,9 +342,8 @@ class ContactsScreenTest {
         compose.onNodeWithTag("contacts-search").performTextInput("SENTRA Contact")
         compose.onNodeWithText("SENTRA Contact Test").assertIsDisplayed()
         compose.onNodeWithText("Refresh").performClick()
-        // Refresh reads Contacts Provider on Dispatchers.IO and temporarily replaces
-        // the list with its loading state. Wait until the list action is back in the
-        // Compose tree; waitForIdle alone does not wait for the provider coroutine.
+        // Refresh reads Contacts Provider on Dispatchers.IO. Existing rows remain
+        // visible while refresh is in progress; wait for completion before editing.
         var editActionAvailable = false
         compose.waitUntil(timeoutMillis = 15_000) {
             compose.runOnIdle {
@@ -418,7 +417,7 @@ class ContactsScreenTest {
             compose.waitUntil(timeoutMillis = 15_000) {
                 compose.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithText("Details").performClick()
+            compose.onNodeWithTag("contact-details-$id").performClick()
             compose.onNodeWithText("Call +251911000101").assertIsDisplayed()
             compose.onNodeWithText("Call +251922000202").assertIsDisplayed()
             compose.onNodeWithText("Email first-sentra-test@example.test").assertIsDisplayed()

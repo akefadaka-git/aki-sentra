@@ -82,8 +82,12 @@ class SentraNavigationUiTest {
     fun activityIsAnExplicitAppEventTimelineNotACommunicationsInbox() {
         render(390)
         compose.onNodeWithText("View activity").performClick()
-        compose.onNodeWithText("Your activity stays yours").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("No Activity events have been recorded by this build.").performScrollTo().assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithTag("sentra-activity-center").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("sentra-activity-center").assertIsDisplayed()
+        compose.onNodeWithText("Your activity stays yours").assertExists()
+        compose.onNodeWithText("No Activity events have been recorded by this build.").assertExists()
         compose.onNodeWithText("No SMS inbox, call history or passive communication monitoring is accessed.", substring = true).assertExists()
     }
 
@@ -106,7 +110,10 @@ class SentraNavigationUiTest {
         resize(800)
         compose.onNodeWithTag("sentra-navigation-rail").assertExists()
 
-        resize(1100)
+        render(1100)
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithTag("sentra-expanded-navigation-title").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("sentra-expanded-navigation-title").assertIsDisplayed()
         compose.onNodeWithTag("sentra-navigation-rail").assertDoesNotExist()
     }

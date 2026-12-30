@@ -55,7 +55,12 @@ private enum class UtilityPage { SETTINGS, PERMISSIONS, PRIVACY, HELP, ABOUT, AC
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SentraRedesignedApp(context: Context) {
+fun SentraRedesignedApp(
+    context: Context,
+    smsComposerLauncher: (Intent) -> Boolean = { intent ->
+        try { context.startActivity(intent); true } catch (_: ActivityNotFoundException) { false }
+    }
+) {
     var destination by rememberSaveable { mutableStateOf(SentraDestination.HOME) }
     var phoneSection by rememberSaveable { mutableStateOf(PhoneSection.CALLS) }
     var utilityPage by rememberSaveable { mutableStateOf<UtilityPage?>(null) }
@@ -177,7 +182,7 @@ fun SentraRedesignedApp(context: Context) {
                                         onPrivacy = { utilityPage = UtilityPage.PRIVACY },
                                         onAssistant = { assistantOpen = true }
                                     )
-                                    SentraDestination.PHONE -> PhoneHub(context, phoneSection) { phoneSection = it }
+                                    SentraDestination.PHONE -> PhoneHub(context, phoneSection, { phoneSection = it }, smsComposerLauncher)
                                     SentraDestination.FAMILY -> FamilyHub()
                                 }
                             }
@@ -401,7 +406,7 @@ private fun TrustedAvatar(initial: String, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PhoneHub(context: Context, section: PhoneSection, onSection: (PhoneSection) -> Unit) {
+private fun PhoneHub(context: Context, section: PhoneSection, onSection: (PhoneSection) -> Unit, onLaunchComposer: (Intent) -> Boolean) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PhoneSection.entries.forEach { item ->
@@ -411,7 +416,7 @@ private fun PhoneHub(context: Context, section: PhoneSection, onSection: (PhoneS
         when (section) {
             PhoneSection.CALLS -> CallsKeypad(context)
             PhoneSection.CONTACTS -> ContactsScreen(context)
-            PhoneSection.MESSAGES -> MessageHandoff(context)
+            PhoneSection.MESSAGES -> MessagesScreen(onLaunchComposer)
         }
     }
 }
@@ -495,7 +500,7 @@ private fun FamilyHub() {
 
 @Composable
 private fun ActivityCenter() {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("sentra-activity-center"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("YOUR TIMELINE", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp)
         Text("Activity", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         GlassPanel(Modifier.fillMaxWidth()) {
