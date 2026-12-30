@@ -49,7 +49,7 @@ class SentraNavigationUiTest {
         compose.onNodeWithTag("sentra-home-command-center").assertIsDisplayed()
         compose.onNodeWithText("Your world, in one place.").assertIsDisplayed()
         compose.onNodeWithText("SENTRA CORE").assertIsDisplayed()
-        listOf("nav-home", "nav-phone", "nav-family").forEach {
+        listOf("nav-home", "nav-phone", "nav-family", "nav-activity").forEach {
             compose.onNodeWithTag(it).assertIsDisplayed()
         }
         compose.onNodeWithTag("sentra-bottom-navigation").assertExists()
@@ -65,9 +65,9 @@ class SentraNavigationUiTest {
         }
 
         compose.onNodeWithText("Messages").performClick()
-        compose.onNodeWithText("Prepare a message").assertIsDisplayed()
-        compose.onNodeWithText("Continue in Android Messages").assertExists()
-        compose.onNodeWithText("SENTRA does not read, send, receive, archive or verify SMS messages.", substring = true).assertExists()
+        compose.onNodeWithText("Compose a message").assertIsDisplayed()
+        compose.onNodeWithText("Continue in messaging app").assertExists()
+        compose.onNodeWithText("SENTRA does not send, read, receive, or archive SMS.", substring = true).assertExists()
     }
 
     @Test
@@ -111,7 +111,7 @@ class SentraNavigationUiTest {
         resize(800)
         compose.onNodeWithTag("sentra-navigation-rail").assertExists()
 
-        render(1100)
+        resize(1100)
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodes(hasTestTag("sentra-expanded-navigation-title")).fetchSemanticsNodes().isNotEmpty()
         }
