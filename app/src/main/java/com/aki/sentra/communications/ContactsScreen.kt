@@ -8,6 +8,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -49,10 +52,11 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
     var phone by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
 
-    fun refresh() {
+    fun refresh(force: Boolean = false) {
         readAllowed = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
         writeAllowed = context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED
         if (!readAllowed) { contacts = emptyList(); return }
+        if (force) repository.invalidateCache()
         scope.launch {
             loading = true
             error = null
@@ -82,7 +86,7 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
             Button(enabled = readAllowed && writeAllowed, onClick = {
                 editing = null; name = ""; phone = ""; email = ""; editorOpen = true
             }, modifier = Modifier.weight(1f).testTag("contacts-create")) { Text("Create contact") }
-            OutlinedButton(onClick = ::refresh, enabled = !loading) { Text("Refresh") }
+            OutlinedButton(onClick = { refresh(force = true) }, enabled = !loading) { Text("Refresh") }
         }
         if (!readAllowed || !writeAllowed) {
             Card(Modifier.fillMaxWidth()) {
@@ -109,35 +113,45 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
                 }
             }
         } else {
+            if (loading && contacts.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(visible, key = { it.id }) { contact ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(contact.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                            Text(contact.phones.firstOrNull() ?: contact.emails.firstOrNull() ?: "No phone number or email", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (contact.phones.size > 1 || contact.emails.size > 1) {
-                                Text(
-                                    listOfNotNull(
-                                        if (contact.phones.size > 1) "+${contact.phones.size - 1} phone numbers" else null,
-                                        if (contact.emails.size > 1) "+${contact.emails.size - 1} email addresses" else null
-                                    ).joinToString(" · "),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                    var menuExpanded by remember(contact.id) { mutableStateOf(false) }
+                    Card(Modifier.fillMaxWidth().testTag("contact-row-${contact.id}")) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(11.dp)
+                        ) {
+                            Surface(modifier = Modifier.size(44.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(contact.name.firstOrNull()?.uppercaseChar()?.toString() ?: "?", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                }
                             }
-                            if (contact.starred) Text("★ Favorite", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { details = contact }, modifier = Modifier.testTag("contacts-details-${contact.id}")) { Text("Details") }
-                                OutlinedButton(enabled = !contact.phone.isNullOrBlank(), onClick = {
-                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", contact.phone, null)))
-                                }) { Text("Call") }
-                                OutlinedButton(onClick = {
-                                    editing = contact; name = contact.name; phone = contact.phones.joinToString("\n"); email = contact.emails.joinToString("\n"); editorOpen = true
-                                }) { Text("Edit") }
-                                TextButton(enabled = contact.sentraManaged, onClick = { deleting = contact }) { Text("Delete") }
+                            Column(Modifier.weight(1f).clickable { details = contact }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(contact.name, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.titleMedium)
+                                Text(contact.phones.firstOrNull() ?: contact.emails.firstOrNull() ?: "No contact details", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                if (contact.starred) Text("Favorite", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                             }
-                            if (!contact.sentraManaged) Text("Managed by another device account. Editing saves a separate SENTRA-managed local copy; the original synced record is not changed or deleted.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { details = contact }, modifier = Modifier.testTag("contacts-details-${contact.id}")) { Text("Details") }
+                            Box {
+                                TextButton(onClick = { menuExpanded = true }, modifier = Modifier.testTag("contacts-actions-${contact.id}")) { Text("⋮") }
+                                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                    DropdownMenuItem(text = { Text("Call") }, enabled = !contact.phone.isNullOrBlank(), onClick = {
+                                        menuExpanded = false
+                                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", contact.phone, null)))
+                                    })
+                                    DropdownMenuItem(text = { Text("Edit") }, onClick = {
+                                        menuExpanded = false
+                                        editing = contact; name = contact.name
+                                        phone = contact.phones.joinToString("\n"); email = contact.emails.joinToString("\n")
+                                        editorOpen = true
+                                    })
+                                    DropdownMenuItem(text = { Text("Delete") }, enabled = contact.sentraManaged, onClick = {
+                                        menuExpanded = false; deleting = contact
+                                    })
+                                }
+                            }
                         }
                     }
                 }

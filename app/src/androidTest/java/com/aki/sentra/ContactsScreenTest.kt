@@ -352,7 +352,8 @@ class ContactsScreenTest {
             }
             editActionAvailable
         }
-        compose.onNodeWithText("Edit").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("⋮").performClick()
+        compose.onNodeWithText("Edit").assertIsDisplayed().performClick()
         compose.onNodeWithText("Name").performTextClearance()
         compose.onNodeWithText("Name").performTextInput("SENTRA Contact Updated")
         compose.onNodeWithText("Save").performClick()
@@ -371,6 +372,7 @@ class ContactsScreenTest {
             " updatedNameIds=" + updatedByName.map { it.id })
         assertTrue(updatedByName.isNotEmpty())
 
+        compose.onNodeWithText("⋮").performClick()
         compose.onNodeWithText("Delete").performClick()
         compose.onNodeWithText("Delete local SENTRA contact?").assertIsDisplayed()
         compose.onNodeWithTag("contacts-delete-confirm").performClick()

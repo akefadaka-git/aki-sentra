@@ -38,19 +38,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aki.sentra.communications.ContactsScreen
 import com.aki.sentra.permissions.OwnerControlsScreen
 import com.aki.sentra.ui.SentraAvatar
 import com.aki.sentra.ui.SentraIcon
 import com.aki.sentra.ui.theme.SentraTheme
 
 private enum class SentraDestination(val label: String, val icon: String) {
-    HOME("Home", "home"), PHONE("Phone", "phone"), FAMILY("Family", "family"), ACTIVITY("Activity", "activity")
+    HOME("Home", "home"), PHONE("Phone", "phone"), FAMILY("Family", "family")
 }
 private enum class PhoneSection(val label: String, val icon: String) {
     CALLS("Calls", "phone"), CONTACTS("Contacts", "contacts"), MESSAGES("Messages", "messages")
 }
-private enum class UtilityPage { SETTINGS, PERMISSIONS, PRIVACY, HELP, ABOUT }
+private enum class UtilityPage { SETTINGS, PERMISSIONS, PRIVACY, HELP, ABOUT, ACTIVITY }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -148,8 +147,7 @@ fun SentraRedesignedApp(context: Context) {
                                         selected = destination == item,
                                         onClick = { destination = item },
                                         modifier = Modifier.fillMaxWidth().testTag("nav-" + item.name.lowercase()),
-                                        icon = { SentraIcon(item.icon) },
-                                        modifier = Modifier.fillMaxWidth()
+                                        icon = { SentraIcon(item.icon) }
                                     )
                                 }
                                 Spacer(Modifier.weight(1f))
@@ -168,17 +166,17 @@ fun SentraRedesignedApp(context: Context) {
                                 UtilityPage.PRIVACY -> PrivacyCenter()
                                 UtilityPage.HELP -> HelpCenter()
                                 UtilityPage.ABOUT -> AboutSentra()
+                                UtilityPage.ACTIVITY -> ActivityCenter()
                                 null -> when (destination) {
                                     SentraDestination.HOME -> HomeCommandCenter(
                                         onOpenPhone = { destination = SentraDestination.PHONE; phoneSection = it },
                                         onOpenFamily = { destination = SentraDestination.FAMILY },
-                                        onOpenActivity = { destination = SentraDestination.ACTIVITY },
+                                        onOpenActivity = { utilityPage = UtilityPage.ACTIVITY },
                                         onPrivacy = { utilityPage = UtilityPage.PRIVACY },
                                         onAssistant = { assistantOpen = true }
                                     )
                                     SentraDestination.PHONE -> PhoneHub(context, phoneSection) { phoneSection = it }
                                     SentraDestination.FAMILY -> FamilyHub()
-                                    SentraDestination.ACTIVITY -> ActivityCenter()
                                 }
                             }
                         }
@@ -197,6 +195,7 @@ fun SentraRedesignedApp(context: Context) {
                                 "Permissions" to UtilityPage.PERMISSIONS,
                                 "Privacy center" to UtilityPage.PRIVACY,
                                 "Help & support" to UtilityPage.HELP,
+                                "Activity" to UtilityPage.ACTIVITY,
                                 "About AKI SENTRA" to UtilityPage.ABOUT
                             ).forEach { (label, page) ->
                                 TextButton(onClick = { profileOpen = false; utilityPage = page }, modifier = Modifier.fillMaxWidth()) { Text(label) }
@@ -585,4 +584,5 @@ private fun utilityTitle(page: UtilityPage): String = when (page) {
     UtilityPage.PRIVACY -> "Privacy"
     UtilityPage.HELP -> "Help"
     UtilityPage.ABOUT -> "About"
+    UtilityPage.ACTIVITY -> "Activity"
 }

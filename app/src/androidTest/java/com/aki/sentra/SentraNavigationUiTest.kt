@@ -44,12 +44,12 @@ class SentraNavigationUiTest {
     }
 
     @Test
-    fun homeOpensAsVisualCommandCenterWithFourPrimaryDestinations() {
+    fun homeOpensAsVisualCommandCenterWithThreePrimaryDestinations() {
         render(390)
         compose.onNodeWithTag("sentra-home-command-center").assertExists()
         compose.onNodeWithText("Your world, in one place.").assertIsDisplayed()
         compose.onNodeWithText("SENTRA CORE").assertIsDisplayed()
-        listOf("Home", "Phone", "Family", "Activity").forEach {
+        listOf("Home", "Phone", "Family").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         compose.onNodeWithTag("sentra-bottom-navigation").assertExists()
@@ -82,7 +82,7 @@ class SentraNavigationUiTest {
     @Test
     fun activityIsAnExplicitAppEventTimelineNotACommunicationsInbox() {
         render(390)
-        compose.onNodeWithTag("nav-activity").performClick()
+        compose.onNodeWithText("View activity").performClick()
         compose.onNodeWithText("Your activity stays yours").assertIsDisplayed()
         compose.onNodeWithText("No Activity events have been recorded by this build.").assertIsDisplayed()
         compose.onNodeWithText("No SMS inbox, call history or passive communication monitoring is accessed.", substring = true).assertExists()
