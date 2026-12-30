@@ -60,7 +60,8 @@ fun SentraRedesignedApp(
     smsComposerLauncher: (Intent) -> Boolean = { intent ->
         try { context.startActivity(intent); true } catch (_: ActivityNotFoundException) { false }
     },
-    modifier: Modifier = Modifier.fillMaxSize()
+    modifier: Modifier = Modifier.fillMaxSize(),
+    windowWidthOverride: androidx.compose.ui.unit.Dp? = null
 ) {
     var destination by rememberSaveable { mutableStateOf(SentraDestination.HOME) }
     var phoneSection by rememberSaveable { mutableStateOf(PhoneSection.CALLS) }
@@ -81,8 +82,9 @@ fun SentraRedesignedApp(
     SentraTheme(dark = dark) {
         val colors = MaterialTheme.colorScheme
         BoxWithConstraints(modifier.background(colors.background)) {
-            val expanded = maxWidth >= 1000.dp
-            val medium = maxWidth >= 700.dp
+            val navigationWidth = windowWidthOverride ?: maxWidth
+            val expanded = navigationWidth >= 1000.dp
+            val medium = navigationWidth >= 700.dp
             Scaffold(
                 containerColor = colors.background,
                 contentWindowInsets = WindowInsets.safeDrawing,

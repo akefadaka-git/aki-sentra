@@ -2,7 +2,6 @@ package com.aki.sentra
 
 import android.content.Context
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,7 +32,8 @@ class SentraNavigationUiTest {
             widthState = width
             SentraRedesignedApp(
                 context = appContext,
-                modifier = Modifier.requiredWidth(width.value.dp).height(900.dp)
+                modifier = Modifier.fillMaxSize(),
+                windowWidthOverride = width.value.dp
             )
         }
     }
