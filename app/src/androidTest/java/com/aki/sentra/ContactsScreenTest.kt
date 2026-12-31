@@ -221,9 +221,9 @@ class ContactsScreenTest {
     }
 
     @Test fun readOnlyPermissionAllowsBrowsingWhenWriteIsDenied() {
-        InstrumentationRegistry.getInstrumentation().uiAutomation
-            .revokeRuntimePermission(context.packageName, Manifest.permission.WRITE_CONTACTS)
         val permissionContext = contextWithoutPermission(Manifest.permission.WRITE_CONTACTS)
+        assertEquals(PackageManager.PERMISSION_GRANTED, permissionContext.checkSelfPermission(Manifest.permission.READ_CONTACTS))
+        assertEquals(PackageManager.PERMISSION_DENIED, permissionContext.checkSelfPermission(Manifest.permission.WRITE_CONTACTS))
         val sample = ContactRecord(9001, "external-9001", "Read Only Contact", "+251911000901", null, false)
         val repository = object : ContactsRepository {
             override fun readAll() = listOf(sample)

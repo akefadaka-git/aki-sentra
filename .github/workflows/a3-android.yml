@@ -394,7 +394,8 @@ jobs:
         id: api37_instrumentation
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 37.0
+          api-level: 37
+          system-image-api-level: 37.0
           target: google_apis
           arch: x86_64
           profile: pixel_2
@@ -404,7 +405,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           pre-emulator-launch-script: adb kill-server || true; adb start-server; adb devices -l
-          script: bash .github/scripts/run-a3-instrumentation.sh
+          script: |
+            set -euo pipefail
+            API_LEVEL="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            test "$API_LEVEL" = "37"
+            echo "Verified Android 17 runtime API level: $API_LEVEL"
+            bash .github/scripts/run-a3-instrumentation.sh
 
       - name: Verify Android 17 instrumentation JUnit evidence
         if: always()
