@@ -42,7 +42,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aki.sentra.permissions.OwnerControlsScreen
 import com.aki.sentra.ui.SentraAvatar
+import com.aki.sentra.ui.SentraFeatureCard
 import com.aki.sentra.ui.SentraIcon
+import com.aki.sentra.ui.SentraInfoCard
+import com.aki.sentra.ui.SentraPill
 import com.aki.sentra.ui.theme.SentraTheme
 
 private enum class SentraDestination(val label: String, val icon: String) {
@@ -51,7 +54,7 @@ private enum class SentraDestination(val label: String, val icon: String) {
 private enum class PhoneSection(val label: String, val icon: String) {
     CALLS("Calls", "phone"), CONTACTS("Contacts", "contacts"), MESSAGES("Messages", "messages")
 }
-private enum class UtilityPage { SETTINGS, PERMISSIONS, PRIVACY, HELP, ABOUT }
+private enum class UtilityPage { SETTINGS, PERMISSIONS, PRIVACY, HELP, ABOUT, MODULES, VAULT, INTELLIGENCE, LANGUAGE, DIAGNOSTICS }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -176,13 +179,19 @@ fun SentraRedesignedApp(
                                 UtilityPage.PRIVACY -> PrivacyCenter()
                                 UtilityPage.HELP -> HelpCenter()
                                 UtilityPage.ABOUT -> AboutSentra()
+                                UtilityPage.MODULES -> ModuleDirectory { utilityPage = it }
+                                UtilityPage.VAULT -> VaultStatus()
+                                UtilityPage.INTELLIGENCE -> IrokaStatus()
+                                UtilityPage.LANGUAGE -> LanguageCenter()
+                                UtilityPage.DIAGNOSTICS -> DiagnosticsCenter()
                                 null -> when (destination) {
                                     SentraDestination.HOME -> HomeCommandCenter(
                                         onOpenPhone = { destination = SentraDestination.PHONE; phoneSection = it },
                                         onOpenFamily = { destination = SentraDestination.FAMILY },
                                         onOpenActivity = { destination = SentraDestination.ACTIVITY; utilityPage = null },
                                         onPrivacy = { utilityPage = UtilityPage.PRIVACY },
-                                        onAssistant = { assistantOpen = true }
+                                        onAssistant = { assistantOpen = true },
+                                        onModules = { utilityPage = UtilityPage.MODULES }
                                     )
                                     SentraDestination.PHONE -> PhoneHub(context, phoneSection, { phoneSection = it }, smsComposerLauncher)
                                     SentraDestination.FAMILY -> FamilyHub()
@@ -201,6 +210,7 @@ fun SentraRedesignedApp(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Manage your preferences, permissions and help resources.")
                             listOf(
+                                "Modules" to UtilityPage.MODULES,
                                 "Settings" to UtilityPage.SETTINGS,
                                 "Permissions" to UtilityPage.PERMISSIONS,
                                 "Privacy center" to UtilityPage.PRIVACY,
@@ -249,7 +259,8 @@ private fun HomeCommandCenter(
     onOpenFamily: () -> Unit,
     onOpenActivity: () -> Unit,
     onPrivacy: () -> Unit,
-    onAssistant: () -> Unit
+    onAssistant: () -> Unit,
+    onModules: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     LazyColumn(
@@ -268,6 +279,13 @@ private fun HomeCommandCenter(
             }
         }
         item { SentraCorePanel(onAssistant) }
+        item {
+            OutlinedButton(onClick = onModules, modifier = Modifier.fillMaxWidth().testTag("home-module-directory")) {
+                SentraIcon("workspace", tint = colors.primary)
+                Spacer(Modifier.width(8.dp))
+                Text("Explore module directory")
+            }
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuickAction("Call", "phone", Modifier.weight(1f)) { onOpenPhone(PhoneSection.CALLS) }
@@ -538,7 +556,7 @@ private fun SettingsHub(dark: Boolean, onDark: (Boolean) -> Unit, onOpen: (Utili
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("OWNER CONTROL", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp)
         Text("Settings & preferences", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        listOf("Permissions" to UtilityPage.PERMISSIONS, "Privacy center" to UtilityPage.PRIVACY, "Help & support" to UtilityPage.HELP, "About AKI SENTRA" to UtilityPage.ABOUT).forEach { (label, page) ->
+        listOf("Module directory" to UtilityPage.MODULES, "Permissions" to UtilityPage.PERMISSIONS, "Privacy center" to UtilityPage.PRIVACY, "Help & support" to UtilityPage.HELP, "About AKI SENTRA" to UtilityPage.ABOUT).forEach { (label, page) ->
             NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { onOpen(page) }, modifier = Modifier.fillMaxWidth())
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -593,4 +611,68 @@ private fun utilityTitle(page: UtilityPage): String = when (page) {
     UtilityPage.PRIVACY -> "Privacy"
     UtilityPage.HELP -> "Help"
     UtilityPage.ABOUT -> "About"
+    UtilityPage.MODULES -> "Modules"
+    UtilityPage.VAULT -> "Vault"
+    UtilityPage.INTELLIGENCE -> "IROKA Intelligence"
+    UtilityPage.LANGUAGE -> "Language"
+    UtilityPage.DIAGNOSTICS -> "Diagnostics"
+}
+
+
+@Composable
+private fun ModuleDirectory(onOpen: (UtilityPage) -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("SENTRA MODULES", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+        Text("Module directory", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Capabilities are shown with their current implementation state. Unavailable modules remain closed and do not collect personal content.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SentraFeatureCard("Sentra Vault", "Secure-record storage is not implemented in this build.", "shield", "LOCKED · NOT IMPLEMENTED") { onOpen(UtilityPage.VAULT) }
+        SentraFeatureCard("IROKA Intelligence", "Local assistant surface only; no provider is connected.", "sparkles", "OFFLINE · NOT CONNECTED") { onOpen(UtilityPage.INTELLIGENCE) }
+        SentraFeatureCard("Language center", "English and Amharic readiness and localization status.", "globe", "LOCALIZATION INCOMPLETE") { onOpen(UtilityPage.LANGUAGE) }
+        SentraFeatureCard("Diagnostics", "Privacy-scoped local diagnostics status; no personal content access.", "activity", "LOCAL FOUNDATION") { onOpen(UtilityPage.DIAGNOSTICS) }
+    }
+}
+
+@Composable
+private fun VaultStatus() {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SentraPill("Locked · not implemented", color = Color(0xFFFFC56B))
+        Text("Sentra Vault", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        SentraInfoCard("Unavailable in this build", "Vault encryption, record management and secure storage have not been implemented or enabled.")
+        SentraInfoCard("Storage boundary", "No sensitive vault records are created, imported, retained or stored by this build. This screen does not accept or persist sensitive content.")
+    }
+}
+
+@Composable
+private fun IrokaStatus() {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SentraPill("Offline · not connected", color = Color(0xFFFFC56B))
+        Text("IROKA Intelligence", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        SentraInfoCard("Connection state", "IROKA is not connected. No remote endpoint, external AI provider execution or cloud inference is configured.")
+        SentraInfoCard("Personal-data boundary", "This module does not transmit prompts, messages, contacts, credentials, diagnostics or other personal content to an external service.")
+    }
+}
+
+@Composable
+private fun LanguageCenter() {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("LANGUAGE CENTER", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+        Text("Language & localization", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        SentraInfoCard("English", "Current interface language for this build.")
+        SentraInfoCard("አማርኛ · Amharic", "Amharic is a planned interface language. Full translated resources and a persisted language-selection setting are not implemented yet.")
+        SentraInfoCard("Selection status", "This page reports readiness only; it does not claim to switch or persist the application language.")
+    }
+}
+
+@Composable
+private fun DiagnosticsCenter() {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("PRIVACY-SCOPED DIAGNOSTICS", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+        Text("Diagnostics", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        SentraInfoCard("Foundation status", "Local diagnostics entry point only. No diagnostic upload, remote telemetry or background content collection is active.")
+        SentraInfoCard("Excluded data", "Diagnostics does not read message or SMS content, contacts, credentials, call history, recordings or transcripts.")
+        SentraInfoCard("Data handling", "No personal-content diagnostic records are generated or transmitted by this screen.")
+    }
 }
