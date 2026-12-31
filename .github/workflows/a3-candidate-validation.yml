@@ -1,0 +1,256 @@
+name: A3.8 exact-candidate validation
+
+on:
+  push:
+    branches:
+      - ci/a3.8-caa620-prepush-validation
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Exact candidate commit to validate
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a3.8-candidate-validation
+  cancel-in-progress: false
+
+env:
+  CANDIDATE_SHA: caa620eddcfc596203a5c1af4a4fb64d35a9e7ef
+  ANDROID_HOME: /Users/runner/Library/Android/sdk
+  ANDROID_SDK_ROOT: /Users/runner/Library/Android/sdk
+
+jobs:
+  unit-lint-compose-compile:
+    name: Unit tests, lint and Compose UI test compilation
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: caa620eddcfc596203a5c1af4a4fb64d35a9e7ef
+          fetch-depth: 0
+      - name: Verify exact candidate SHA
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          echo "Validated candidate: $(git rev-parse HEAD)"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+      - name: Install compile SDK
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;36.0.0"
+      - name: Run unit tests, lint and compile Compose instrumentation tests
+        run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:compileDebugAndroidTestKotlin
+      - name: Upload unit and lint evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3-candidate-unit-lint
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.sarif
+          if-no-files-found: warn
+          retention-days: 30
+
+  android-35:
+    name: Android 35 instrumentation and Compose UI
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: caa620eddcfc596203a5c1af4a4fb64d35a9e7ef
+          fetch-depth: 0
+      - name: Verify exact candidate SHA
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+      - name: Install Android 35 emulator
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
+          "$SDKMANAGER" --install "platform-tools" "emulator" "platforms;android-35" "platforms;android-37.1" "build-tools;36.0.0" "system-images;android-35;default;x86_64"
+      - name: Run complete Android 35 instrumentation and Compose UI suite
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 4096M
+          emulator-boot-timeout: 1200
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash .github/scripts/run-a3-instrumentation.sh
+      - name: Verify JUnit instrumentation outcomes
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          paths=glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
+          if not paths: raise SystemExit("No Android 35 JUnit XML reports")
+          cases=[]
+          for p in paths:
+              root=ET.parse(p).getroot()
+              cases += list(root.iter("testcase"))
+          failures=sum(len(list(c.iter("failure")))+len(list(c.iter("error"))) for c in cases)
+          skipped=sum(len(list(c.iter("skipped"))) for c in cases)
+          print(f"Android 35: {len(cases)} tests; {failures} failures/errors; {skipped} skipped")
+          if not cases or failures or skipped: raise SystemExit(1)
+          PY
+      - name: Upload Android 35 diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3-candidate-android-35
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+            app/build/diagnostics/
+          if-no-files-found: warn
+          retention-days: 30
+
+  android-17:
+    name: Android 17 API 37 instrumentation and Compose UI
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: caa620eddcfc596203a5c1af4a4fb64d35a9e7ef
+          fetch-depth: 0
+      - name: Verify exact candidate SHA
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+      - name: Install Android 17 emulator image
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
+          "$SDKMANAGER" --install "platform-tools" "emulator" "platforms;android-37.1" "system-images;android-37.0;google_apis;x86_64"
+      - name: Run Android 17 instrumentation and assert API 37 runtime
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 37
+          system-image-api-level: 37.0
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 4096M
+          emulator-boot-timeout: 1200
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -euo pipefail
+            API_LEVEL="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            test "$API_LEVEL" = "37"
+            echo "Verified Android 17 runtime API level: $API_LEVEL"
+            bash .github/scripts/run-a3-instrumentation.sh
+      - name: Verify Android 17 JUnit outcomes
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          paths=glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
+          if not paths: raise SystemExit("No Android 17 JUnit XML reports")
+          cases=[]
+          for p in paths:
+              root=ET.parse(p).getroot()
+              cases += list(root.iter("testcase"))
+          failures=sum(len(list(c.iter("failure")))+len(list(c.iter("error"))) for c in cases)
+          skipped=sum(len(list(c.iter("skipped"))) for c in cases)
+          print(f"Android 17: {len(cases)} tests; {failures} failures/errors; {skipped} skipped")
+          if not cases or failures or skipped: raise SystemExit(1)
+          PY
+      - name: Upload Android 17 diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3-candidate-android-17
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+            app/build/diagnostics/
+          if-no-files-found: warn
+          retention-days: 30
+
+  full-history-gitleaks:
+    name: Full-history Gitleaks for exact candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout candidate with complete history
+        uses: actions/checkout@v4
+        with:
+          ref: caa620eddcfc596203a5c1af4a4fb64d35a9e7ef
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact candidate and scan all reachable history
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          printf '[]\n' > gitleaks-history-report.json
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo" ghcr.io/gitleaks/gitleaks:v8.24.2 git --redact --report-format json --report-path /repo/gitleaks-history-report.json --log-opts="--all" /repo
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path("gitleaks-history-report.json").read_text())
+          if report: raise SystemExit(f"Gitleaks findings: {len(report)}")
+          print("Full-history Gitleaks report is empty.")
+          PY
+      - name: Upload Gitleaks evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3-candidate-gitleaks
+          path: gitleaks-history-report.json
+          if-no-files-found: error
+          retention-days: 30
