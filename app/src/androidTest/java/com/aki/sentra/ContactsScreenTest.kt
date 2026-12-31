@@ -216,14 +216,32 @@ class ContactsScreenTest {
         val permissionContext = contextWithoutPermission(Manifest.permission.READ_CONTACTS)
         compose.setContent { ContactsScreen(permissionContext) }
         compose.onNodeWithText("Contacts permission required").assertIsDisplayed()
-        compose.onNodeWithText("Allow contacts access").assertIsDisplayed()
+        compose.onNodeWithText("Allow read-only contacts access").assertIsDisplayed()
     }
 
-    @Test fun missingWritePermissionBlocksMutations() {
+    @Test fun readOnlyPermissionAllowsBrowsingWhenWriteIsDenied() {
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .revokeRuntimePermission(context.packageName, Manifest.permission.WRITE_CONTACTS)
         val permissionContext = contextWithoutPermission(Manifest.permission.WRITE_CONTACTS)
-        compose.setContent { ContactsScreen(permissionContext) }
-        compose.onNodeWithText("Contacts permission required").assertIsDisplayed()
-        compose.onNodeWithTag("contacts-create").assertIsNotEnabled()
+        val sample = ContactRecord(9001, "external-9001", "Read Only Contact", "+251911000901", null, false)
+        val repository = object : ContactsRepository {
+            override fun readAll() = listOf(sample)
+            override fun create(name: String, phone: String, email: String): Long = error("Write must not occur")
+            override fun update(contact: ContactRecord, name: String, phone: String, email: String) = error("Write must not occur")
+            override fun delete(contact: ContactRecord) = error("Write must not occur")
+        }
+        compose.setContent { ContactsScreen(permissionContext, repository) }
+        compose.onNodeWithTag("contact-row-9001").assertIsDisplayed()
+        compose.onNodeWithText("Read Only Contact").assertIsDisplayed()
+        compose.onNodeWithText("Read-only Contacts").assertIsDisplayed()
+        compose.onNodeWithTag("contacts-create").assertIsEnabled()
+        assertTrue(compose.onAllNodesWithText("Contacts permission required").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun grantedWritePermissionAllowsUserInitiatedCreate() {
+        compose.setContent { ContactsScreen(context) }
+        compose.onNodeWithTag("contacts-create").assertIsEnabled().performClick()
+        compose.onNodeWithText("Create contact").assertIsDisplayed()
     }
 
     @Test fun repositoryFailureIsShownAndCanBeRetried() {

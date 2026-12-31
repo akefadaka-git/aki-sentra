@@ -15,7 +15,12 @@ class ContactsRepositoryContractTest {
             return id
         }
         override fun update(contact: ContactRecord, name: String, phone: String, email: String) {
-            require(name.isNotBlank()); check(rows.containsKey(contact.id))
+            require(name.isNotBlank())
+            if (!contact.sentraManaged) {
+                create(name, phone, email)
+                return
+            }
+            check(rows.containsKey(contact.id))
             rows[contact.id] = contact.copy(name=name, phone=phone.ifBlank { null }, email=email.ifBlank { null })
         }
         override fun delete(contact: ContactRecord) {
@@ -47,6 +52,18 @@ class ContactsRepositoryContractTest {
         val repo = FakeRepository()
         val external = ContactRecord(99, "external", "Account Contact", null, null, false)
         assertThrows(IllegalStateException::class.java) { repo.delete(external) }
+    }
+
+    @Test fun externallyManagedUpdateCreatesSeparateManagedCopyWithoutChangingOriginal() {
+        val repo = FakeRepository()
+        val external = ContactRecord(99, "account-owned-99", "Account Contact", "+251911000099", null, false)
+        repo.rows[external.id] = external
+        repo.update(external, "SENTRA Copy", "+251911000100", "copy@example.test")
+        assertEquals(external, repo.rows[99])
+        val managedCopy = repo.readAll().single { it.id != external.id }
+        assertTrue(managedCopy.sentraManaged)
+        assertEquals("SENTRA Copy", managedCopy.name)
+        assertEquals("+251911000100", managedCopy.phone)
     }
 
     @Test fun searchMatchesNamePhoneAndEmailCaseInsensitively() {

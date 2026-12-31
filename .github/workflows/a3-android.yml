@@ -346,6 +346,103 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  android-17-instrumentation:
+    name: Android 17 / API 37 instrumentation
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      ANDROID_HOME: /Users/runner/Library/Android/sdk
+      ANDROID_SDK_ROOT: /Users/runner/Library/Android/sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+
+      - name: Verify exact checkout SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+          echo "Validated Android 17 instrumentation SHA: $(git rev-parse HEAD)"
+
+      - name: Install Android 17 emulator image
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
+          "$SDKMANAGER" --install "platform-tools" "emulator" "platforms;android-37.1" "system-images;android-37;default;x86_64"
+          test -x "${ANDROID_HOME}/platform-tools/adb"
+          test -d "${ANDROID_HOME}/platforms/android-37.1"
+          test -d "${ANDROID_HOME}/system-images/android-37/default/x86_64"
+
+      - name: Run Android 17 instrumentation suite
+        id: api37_instrumentation
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 37
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 4096M
+          emulator-boot-timeout: 1200
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          pre-emulator-launch-script: adb kill-server || true; adb start-server; adb devices -l
+          script: bash .github/scripts/run-a3-instrumentation.sh
+
+      - name: Verify Android 17 instrumentation JUnit evidence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+          paths = glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
+          if not paths:
+              raise SystemExit("Android 17 instrumentation produced no JUnit XML reports.")
+          tests = failures = errors = skipped = 0
+          for path in paths:
+              root = ET.parse(path).getroot()
+              suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
+              for suite in suites:
+                  tests += int(suite.get("tests", 0))
+                  failures += int(suite.get("failures", 0))
+                  errors += int(suite.get("errors", 0))
+                  skipped += int(suite.get("skipped", 0))
+          if tests < 1 or failures or errors or skipped:
+              raise SystemExit(f"Android 17 instrumentation failed: tests={tests}, failures={failures}, errors={errors}, skipped={skipped}")
+          print(f"Android 17 instrumentation verified: {tests} tests, 0 failures, 0 errors, 0 skipped.")
+          PY
+
+      - name: Upload Android 17 instrumentation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3-android-17-instrumentation
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+            app/build/diagnostics/
+          if-no-files-found: warn
+          retention-days: 30
+
   security-assurance:
     name: Full-history secret scan
     needs: android

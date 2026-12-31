@@ -114,7 +114,7 @@ fun OwnerControlsScreen(context: Context, modifier: Modifier = Modifier) {
         )
         OwnerFeatureCard(
             title = "Contacts access",
-            description = "Optional access for the on-device Contacts workspace. SENTRA can read the address book and create or update SENTRA-managed local contacts. Editing a contact owned by another device account creates a separate SENTRA copy; the original synced record is not changed or deleted.",
+            description = "Optional read-only access for the on-device Contacts workspace. Browsing requires READ_CONTACTS only; WRITE_CONTACTS is requested separately only when you initiate create, edit or delete. Editing an account-owned contact creates a separate SENTRA-managed local copy; the original synced record is never changed or deleted.",
             state = contactsState,
             enabled = OwnerFeature.CONTACT_IMPORT in enabled,
             onToggle = { checked ->

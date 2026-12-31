@@ -68,7 +68,24 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
+    var pendingMutation by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val readPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
+    val writePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        writeAllowed = granted
+        val action = pendingMutation
+        pendingMutation = null
+        if (granted) action?.invoke()
+        else error = "Write access was not granted. Contacts remain available in read-only mode."
+        refresh()
+    }
+    fun requireWrite(action: () -> Unit) {
+        writeAllowed = context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        if (writeAllowed) action()
+        else {
+            pendingMutation = action
+            writePermissionLauncher.launch(Manifest.permission.WRITE_CONTACTS)
+        }
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refresh() }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -85,19 +102,27 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
                 Text("Contacts",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                 Text("Your on-device address book",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
             }
-            FilledTonalButton(enabled=readAllowed && writeAllowed,onClick={editing=null;name="";phone="";email="";editorOpen=true},modifier=Modifier.testTag("contacts-create")) { Text("Add") }
+            FilledTonalButton(enabled=readAllowed,onClick={requireWrite { editing=null;name="";phone="";email="";editorOpen=true }},modifier=Modifier.testTag("contacts-create")) { Text("Add") }
+        }
+        if (readAllowed && !writeAllowed) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Read-only Contacts", fontWeight = FontWeight.SemiBold)
+                    Text("Browsing and search are available. Android will request write access only when you start a contact change.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth().testTag("contacts-search"), singleLine = true, label = { Text("Search contacts") })
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             Text("${visible.size} ${if(visible.size==1) "contact" else "contacts"}",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelMedium)
             TextButton(onClick={refresh(force=true)},enabled=!loading) { Text("Refresh") }
         }
-        if (!readAllowed || !writeAllowed) {
+        if (!readAllowed) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Contacts permission required", fontWeight = FontWeight.SemiBold)
-                    Text("SENTRA needs Android READ_CONTACTS and WRITE_CONTACTS permissions to display and manage your address book. Access is requested only after you choose to enable it.")
-                    Button(onClick = { permissionLauncher.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)) }) { Text("Allow contacts access") }
+                    Text("SENTRA needs READ_CONTACTS to browse your on-device address book. Write access is requested separately only when you choose to create, edit or delete a contact.")
+                    Button(onClick = { readPermissionLauncher.launch(Manifest.permission.READ_CONTACTS) }) { Text("Allow read-only contacts access") }
                 }
             }
         } else if (loading && contacts.isEmpty()) CircularProgressIndicator()
@@ -146,12 +171,15 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
                                     })
                                     DropdownMenuItem(text = { Text("Edit") }, onClick = {
                                         menuExpanded = false
-                                        editing = contact; name = contact.name
-                                        phone = contact.phones.joinToString("\n"); email = contact.emails.joinToString("\n")
-                                        editorOpen = true
+                                        requireWrite {
+                                            editing = contact; name = contact.name
+                                            phone = contact.phones.joinToString("\n"); email = contact.emails.joinToString("\n")
+                                            editorOpen = true
+                                        }
                                     })
                                     DropdownMenuItem(text = { Text("Delete") }, enabled = contact.sentraManaged, onClick = {
-                                        menuExpanded = false; deleting = contact
+                                        menuExpanded = false
+                                        requireWrite { deleting = contact }
                                     })
                                 }
                             }
@@ -175,7 +203,7 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
             OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone") }, supportingText = { Text("Add multiple numbers on separate lines") })
             OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, supportingText = { Text("Add multiple addresses on separate lines") })
         } },
-        confirmButton = { Button(enabled = name.isNotBlank() && !loading, onClick = {
+        confirmButton = { Button(enabled = name.isNotBlank() && !loading && writeAllowed, onClick = {
             val target = editing; val newName = name; val newPhone = phone; val newEmail = email
             scope.launch {
                 loading = true; error = null
@@ -197,7 +225,7 @@ fun ContactsScreen(context: Context, repository: ContactsRepository = remember(c
         onDismissRequest = { deleting = null },
         title = { Text("Delete local SENTRA contact?") },
         text = { Text("This removes only the SENTRA-managed device-local record. Other synced or account-owned contact records are not changed.") },
-        confirmButton = { Button(modifier = Modifier.testTag("contacts-delete-confirm"), onClick = {
+        confirmButton = { Button(enabled = writeAllowed, modifier = Modifier.testTag("contacts-delete-confirm"), onClick = {
             scope.launch {
                 loading = true; error = null
                 try { withContext(Dispatchers.IO) { repository.delete(target) }; deleting = null; refresh() }
