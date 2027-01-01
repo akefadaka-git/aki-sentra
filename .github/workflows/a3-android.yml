@@ -411,12 +411,33 @@ jobs:
           # The emulator-runner action requests platforms;android-37 internally.
           # That package is unavailable: keep compile SDK 37.1 and launch the
           # installed Android 37.0 Google APIs system image directly.
-          printf 'no\n' | "$AVDMANAGER" create avd --force --name sentra-api37 \
+          printf 'no\\n' | "$AVDMANAGER" create avd --force --name sentra-api37 \\
             --package "system-images;android-37.0;google_apis;x86_64" --device pixel_2
+
+          # The default AVD userdata image is too small for both the debug APK
+          # and instrumentation APK on API 37. Size userdata before first boot.
+          AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+          AVD_CONFIG="$AVD_HOME/sentra-api37.avd/config.ini"
+          test -f "$AVD_CONFIG"
+          python3 - "$AVD_CONFIG" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text(encoding="utf-8").splitlines()
+          keys = {
+              "disk.dataPartition.size": "8192M",
+              "disk.cachePartition": "yes",
+              "disk.cachePartition.size": "512M",
+          }
+          lines = [line for line in lines if line.split("=", 1)[0] not in keys]
+          lines.extend(f"{key}={value}" for key, value in keys.items())
+          path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          PY
+
           "$ADB" start-server
-          "$EMULATOR" -avd sentra-api37 -port 5554 -no-window \
-            -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim \
-            -camera-back none -cores 2 -memory 4096 \
+          "$EMULATOR" -avd sentra-api37 -port 5554 -no-window -wipe-data \\
+            -partition-size 8192 -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim \\
+            -camera-back none -cores 2 -memory 4096 \\
             > "$DIAG_DIR/emulator-startup.log" 2>&1 &
           EMULATOR_PID=$!
 
@@ -456,6 +477,12 @@ jobs:
           "$ADB" -s emulator-5554 shell settings put global window_animation_scale 0
           "$ADB" -s emulator-5554 shell settings put global transition_animation_scale 0
           "$ADB" -s emulator-5554 shell settings put global animator_duration_scale 0
+          DATA_FREE_KB="$("$ADB" -s emulator-5554 shell df -k /data | awk 'NR==2 {print $4}' | tr -d '\\r')"
+          if ! [[ "$DATA_FREE_KB" =~ ^[0-9]+$ ]] || [ "$DATA_FREE_KB" -lt 2500000 ]; then
+            echo "API 37 emulator has insufficient /data space: ${DATA_FREE_KB:-unknown} KB free." | tee "$DIAG_DIR/emulator-storage-check.log"
+            exit 73
+          fi
+          echo "API 37 emulator /data free: $DATA_FREE_KB KB" | tee "$DIAG_DIR/emulator-storage-check.log"
           bash .github/scripts/run-a3-instrumentation.sh
       - name: Verify Android 17 instrumentation JUnit evidence
         if: always()

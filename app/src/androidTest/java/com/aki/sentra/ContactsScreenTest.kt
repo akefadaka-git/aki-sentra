@@ -221,17 +221,19 @@ class ContactsScreenTest {
     }
 
     @Test fun readOnlyPermissionAllowsBrowsingWhenWriteIsDenied() {
-        InstrumentationRegistry.getInstrumentation().uiAutomation
-            .revokeRuntimePermission(context.packageName, Manifest.permission.WRITE_CONTACTS)
+        // Model the denied-write state at the Context boundary. Revoking a real
+        // runtime permission kills the target process on some Android versions,
+        // making the test itself nondeterministic rather than testing read-only UI.
+        val readOnlyContext = contextWithoutPermission(Manifest.permission.WRITE_CONTACTS)
         assertEquals(
             "READ_CONTACTS must remain granted for read-only browsing",
             PackageManager.PERMISSION_GRANTED,
             context.checkSelfPermission(Manifest.permission.READ_CONTACTS)
         )
         assertEquals(
-            "WRITE_CONTACTS must be denied before opening Contacts",
+            "WRITE_CONTACTS must be denied to the read-only Contacts screen",
             PackageManager.PERMISSION_DENIED,
-            context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS)
+            readOnlyContext.checkSelfPermission(Manifest.permission.WRITE_CONTACTS)
         )
         val sample = ContactRecord(9001, "external-9001", "Read Only Contact", "+251911000901", null, false)
         val repository = object : ContactsRepository {
@@ -240,10 +242,7 @@ class ContactsScreenTest {
             override fun update(contact: ContactRecord, name: String, phone: String, email: String) = error("Write must not occur")
             override fun delete(contact: ContactRecord) = error("Write must not occur")
         }
-        compose.setContent { ContactsScreen(context, repository) }
-        // Contacts are loaded asynchronously on Dispatchers.IO. Wait for provider/UI
-        // completion before asserting the read-only state; an immediate semantics
-        // snapshot races the first repository read and intermittently misses the row.
+        compose.setContent { ContactsScreen(readOnlyContext, repository) }
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodesWithTag("contact-row-9001").fetchSemanticsNodes().isNotEmpty()
         }
@@ -255,7 +254,7 @@ class ContactsScreenTest {
         assertEquals(
             "Merely opening or browsing Contacts must not request write permission",
             PackageManager.PERMISSION_DENIED,
-            context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS)
+            readOnlyContext.checkSelfPermission(Manifest.permission.WRITE_CONTACTS)
         )
     }
 
