@@ -1,0 +1,262 @@
+name: A3 instrumentation remediation
+
+on:
+  push:
+    branches: [ci/a3.8-instrumentation-remediation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: a3-instrumentation-remediation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  api35-read-only-contacts:
+    name: API 35 — isolated read-only Contacts test
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      ANDROID_HOME: /Users/runner/Library/Android/sdk
+      ANDROID_SDK_ROOT: /Users/runner/Library/Android/sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+      - name: Verify exact SHA and install API 35 test packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
+          "$SDKMANAGER" --install "platform-tools" "emulator" "platforms;android-35" "platforms;android-37.1" "build-tools;36.0.0" "system-images;android-35;default;x86_64"
+      - name: Run only the failing Contacts test on API 35
+        id: contacts_test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 4096M
+          emulator-boot-timeout: 1200
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            set +e
+            mkdir -p app/build/diagnostics
+            gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.aki.sentra.ContactsScreenTest#readOnlyPermissionAllowsBrowsingWhenWriteIsDenied > app/build/diagnostics/api35-focused-console.log 2>&1
+            result=$?
+            adb logcat -d -v threadtime > app/build/diagnostics/api35-emulator-logcat.txt 2>&1
+            adb shell dumpsys package com.aki.sentra > app/build/diagnostics/api35-package-state.txt 2>&1
+            cat app/build/diagnostics/api35-focused-console.log
+            exit "$result"
+      - name: Verify focused API 35 JUnit evidence and outcome
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          paths = glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
+          if not paths: raise SystemExit("API 35 focused test produced no JUnit XML.")
+          cases = []
+          failures = errors = skipped = 0
+          for path in paths:
+              root = ET.parse(path).getroot()
+              for case in root.iter("testcase"):
+                  cases.append(case.get("name", ""))
+                  failures += len(list(case.iter("failure")))
+                  errors += len(list(case.iter("error")))
+                  skipped += len(list(case.iter("skipped")))
+          expected = "readOnlyPermissionAllowsBrowsingWhenWriteIsDenied"
+          if cases != [expected]:
+              raise SystemExit(f"Expected exactly [{expected}], got {cases}.")
+          print(f"API 35 focused JUnit: tests={len(cases)}, failures={failures}, errors={errors}, skipped={skipped}")
+          if failures or errors or skipped: raise SystemExit("Focused read-only Contacts test did not pass.")
+          PY
+      - name: Upload API 35 diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: remediation-api35-read-only-contacts
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+            app/build/diagnostics/
+          if-no-files-found: warn
+          retention-days: 30
+
+  api37-instrumentation:
+    name: Android 17 / API 37 — full instrumentation
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      ANDROID_HOME: /Users/runner/Library/Android/sdk
+      ANDROID_SDK_ROOT: /Users/runner/Library/Android/sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+      - name: Install API 37 SDK and Google APIs image
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n1)"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
+          "$SDKMANAGER" --install "platform-tools" "emulator" "build-tools;37.0.0" "platforms;android-37.1" "system-images;android-37.0;google_apis;x86_64"
+      - name: Create API 37 AVD with adequate internal data partition
+        shell: bash
+        run: |
+          set -euo pipefail
+          AVDMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/avdmanager' -type f | sort -V | tail -n1)"
+          printf 'no\n' | "$AVDMANAGER" create avd --force --name sentra-api37 --package "system-images;android-37.0;google_apis;x86_64" --device pixel_2
+          CONFIG="$HOME/.android/avd/sentra-api37.avd/config.ini"
+          test -s "$CONFIG"
+          grep -v '^disk.dataPartition.size=' "$CONFIG" > "$CONFIG.tmp"
+          printf '\ndisk.dataPartition.size=6G\n' >> "$CONFIG.tmp"
+          mv "$CONFIG.tmp" "$CONFIG"
+          grep -Fx 'disk.dataPartition.size=6G' "$CONFIG"
+      - name: Boot API 37 emulator and run instrumentation
+        id: api37_test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/build/diagnostics
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          EMULATOR="$ANDROID_HOME/emulator/emulator"
+          "$ADB" start-server
+          "$EMULATOR" -avd sentra-api37 -port 5554 -no-window -gpu swiftshader_indirect -no-snapshot -wipe-data -no-audio -no-boot-anim -camera-back none -cores 2 -memory 4096 > app/build/diagnostics/api37-emulator-startup.log 2>&1 &
+          EMULATOR_PID=$!
+          cleanup() {
+            "$ADB" devices -l > app/build/diagnostics/api37-emulator-devices.txt 2>&1 || true
+            "$ADB" -s emulator-5554 shell df -k /data > app/build/diagnostics/api37-data-partition.txt 2>&1 || true
+            "$ADB" -s emulator-5554 logcat -d -v threadtime > app/build/diagnostics/api37-emulator-logcat.txt 2>&1 || true
+            "$ADB" -s emulator-5554 shell dumpsys package com.aki.sentra > app/build/diagnostics/api37-package-state.txt 2>&1 || true
+            "$ADB" -s emulator-5554 emu kill >/dev/null 2>&1 || true
+            kill "$EMULATOR_PID" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for attempt in $(seq 1 240); do
+            state="$("$ADB" -s emulator-5554 get-state 2>/dev/null || true)"
+            boot="$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if [ "$state" = device ] && [ "$boot" = 1 ] && "$ADB" -s emulator-5554 shell cmd package list packages >/dev/null 2>&1; then
+              ready=1
+              echo "API 37 emulator booted after $attempt checks." | tee app/build/diagnostics/api37-emulator-readiness.log
+              break
+            fi
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then echo "Emulator process exited." >&2; exit 71; fi
+            sleep 5
+          done
+          test "$ready" -eq 1
+          "$ADB" -s emulator-5554 shell settings put global window_animation_scale 0
+          "$ADB" -s emulator-5554 shell settings put global transition_animation_scale 0
+          "$ADB" -s emulator-5554 shell settings put global animator_duration_scale 0
+          "$ADB" -s emulator-5554 shell df -k /data | tee app/build/diagnostics/api37-data-partition-preflight.txt
+          free_kb="$("$ADB" -s emulator-5554 shell df -k /data | tr -d '\r' | awk 'NR==2 {print $4}')"
+          if ! [[ "$free_kb" =~ ^[0-9]+$ ]] || [ "$free_kb" -lt 1048576 ]; then
+            echo "Insufficient /data free space before install: ${free_kb:-unknown} KB" >&2
+            exit 72
+          fi
+          set +e
+          gradle --no-daemon :app:connectedDebugAndroidTest > app/build/diagnostics/api37-instrumentation-console.log 2>&1
+          result=$?
+          set -e
+          cat app/build/diagnostics/api37-instrumentation-console.log
+          exit "$result"
+      - name: Verify API 37 JUnit evidence and outcomes
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          paths = glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
+          if not paths: raise SystemExit("API 37 instrumentation produced no JUnit XML.")
+          tests = failures = errors = skipped = 0
+          for path in paths:
+              root = ET.parse(path).getroot()
+              for case in root.iter("testcase"):
+                  tests += 1
+                  failures += len(list(case.iter("failure")))
+                  errors += len(list(case.iter("error")))
+                  skipped += len(list(case.iter("skipped")))
+          print(f"API 37 JUnit: tests={tests}, failures={failures}, errors={errors}, skipped={skipped}")
+          if tests < 1 or failures or errors or skipped: raise SystemExit("API 37 instrumentation did not fully pass.")
+          PY
+      - name: Upload API 37 diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: remediation-api37-instrumentation
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+            app/build/diagnostics/
+          if-no-files-found: warn
+          retention-days: 30
+
+  preserve-passing-run-100-evidence:
+    name: Preserve passing unit, lint and security evidence from run 100
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download original unit and lint evidence without rerunning gates
+        uses: actions/download-artifact@v4
+        with:
+          name: a3-unit-lint-evidence
+          run-id: 53100546166
+          github-token: ${{ github.token }}
+          path: preserved-run-100/unit-lint
+      - name: Download original security evidence without rerunning scan
+        uses: actions/download-artifact@v4
+        with:
+          name: a3-security-assurance
+          run-id: 53100546166
+          github-token: ${{ github.token }}
+          path: preserved-run-100/security
+      - name: Record provenance
+        run: |
+          {
+            echo "## Preserved prior passing evidence"
+            echo "- Source run: 100"
+            echo "- Exact SHA: 395c4b664e0d9e3f861270b0b806975a61c83e05"
+            echo "- Unit tests and lint: original artifacts copied; not rerun."
+            echo "- Full-history Gitleaks: original artifact copied; not rerun."
+            echo "- Original run: https://github.com/akefadaka-git/aki-sentra/actions/runs/53100546166"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload preserved passing evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: remediation-preserved-run-100-gates
+          path: preserved-run-100/
+          if-no-files-found: error
+          retention-days: 30

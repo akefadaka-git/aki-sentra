@@ -221,42 +221,71 @@ class ContactsScreenTest {
     }
 
     @Test fun readOnlyPermissionAllowsBrowsingWhenWriteIsDenied() {
-        InstrumentationRegistry.getInstrumentation().uiAutomation
-            .revokeRuntimePermission(context.packageName, Manifest.permission.WRITE_CONTACTS)
-        assertEquals(
-            "READ_CONTACTS must remain granted for read-only browsing",
-            PackageManager.PERMISSION_GRANTED,
-            context.checkSelfPermission(Manifest.permission.READ_CONTACTS)
-        )
-        assertEquals(
-            "WRITE_CONTACTS must be denied before opening Contacts",
-            PackageManager.PERMISSION_DENIED,
-            context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS)
-        )
-        val sample = ContactRecord(9001, "external-9001", "Read Only Contact", "+251911000901", null, false)
-        val repository = object : ContactsRepository {
-            override fun readAll() = listOf(sample)
-            override fun create(name: String, phone: String, email: String): Long = error("Write must not occur")
-            override fun update(contact: ContactRecord, name: String, phone: String, email: String) = error("Write must not occur")
-            override fun delete(contact: ContactRecord) = error("Write must not occur")
+        fun checkpoint(label: String) {
+            Log.i(
+                "SENTRA_READ_ONLY_DIAG",
+                "$label readPermission=${context.checkSelfPermission(Manifest.permission.READ_CONTACTS)} " +
+                    "writePermission=${context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS)}"
+            )
         }
-        compose.setContent { ContactsScreen(context, repository) }
-        // Contacts are loaded asynchronously on Dispatchers.IO. Wait for provider/UI
-        // completion before asserting the read-only state; an immediate semantics
-        // snapshot races the first repository read and intermittently misses the row.
-        compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithTag("contact-row-9001").fetchSemanticsNodes().isNotEmpty()
+        try {
+            checkpoint("before-revoke")
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .revokeRuntimePermission(context.packageName, Manifest.permission.WRITE_CONTACTS)
+            checkpoint("after-revoke")
+
+            assertEquals(
+                "READ_CONTACTS must remain granted for read-only browsing",
+                PackageManager.PERMISSION_GRANTED,
+                context.checkSelfPermission(Manifest.permission.READ_CONTACTS)
+            )
+            checkpoint("read-permission-asserted")
+            assertEquals(
+                "WRITE_CONTACTS must be denied before opening Contacts",
+                PackageManager.PERMISSION_DENIED,
+                context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS)
+            )
+            checkpoint("write-denial-asserted")
+
+            val sample = ContactRecord(9001, "external-9001", "Read Only Contact", "+251911000901", null, false)
+            val repository = object : ContactsRepository {
+                override fun readAll() = listOf(sample)
+                override fun create(name: String, phone: String, email: String): Long = error("Write must not occur")
+                override fun update(contact: ContactRecord, name: String, phone: String, email: String) = error("Write must not occur")
+                override fun delete(contact: ContactRecord) = error("Write must not occur")
+            }
+            compose.setContent { ContactsScreen(context, repository) }
+            checkpoint("content-set")
+            // Contacts are loaded asynchronously on Dispatchers.IO. Wait for provider/UI
+            // completion before asserting the read-only state; an immediate semantics
+            // snapshot races the first repository read and intermittently misses the row.
+            compose.waitUntil(timeoutMillis = 10_000) {
+                compose.onAllNodesWithTag("contact-row-9001").fetchSemanticsNodes().isNotEmpty()
+            }
+            checkpoint("contact-row-loaded")
+            compose.onNodeWithTag("contact-row-9001").assertIsDisplayed()
+            checkpoint("contact-row-displayed")
+            compose.onNodeWithText("Read Only Contact").assertIsDisplayed()
+            checkpoint("contact-name-displayed")
+            compose.onNodeWithText("Read-only Contacts").assertIsDisplayed()
+            checkpoint("read-only-banner-displayed")
+            compose.onNodeWithTag("contacts-create").assertIsEnabled()
+            checkpoint("create-control-enabled")
+            assertTrue(
+                "Read-only browsing must not show the missing READ_CONTACTS gate",
+                compose.onAllNodesWithText("Contacts permission required").fetchSemanticsNodes().isEmpty()
+            )
+            checkpoint("read-permission-gate-absent")
+            assertEquals(
+                "Merely opening or browsing Contacts must not request write permission",
+                PackageManager.PERMISSION_DENIED,
+                context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS)
+            )
+            checkpoint("completed")
+        } catch (failure: Throwable) {
+            Log.e("SENTRA_READ_ONLY_DIAG", "Read-only Contacts test failed at the last checkpoint.", failure)
+            throw failure
         }
-        compose.onNodeWithTag("contact-row-9001").assertIsDisplayed()
-        compose.onNodeWithText("Read Only Contact").assertIsDisplayed()
-        compose.onNodeWithText("Read-only Contacts").assertIsDisplayed()
-        compose.onNodeWithTag("contacts-create").assertIsEnabled()
-        assertTrue(compose.onAllNodesWithText("Contacts permission required").fetchSemanticsNodes().isEmpty())
-        assertEquals(
-            "Merely opening or browsing Contacts must not request write permission",
-            PackageManager.PERMISSION_DENIED,
-            context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS)
-        )
     }
 
     @Test fun grantedWritePermissionAllowsUserInitiatedCreate() {
