@@ -17,6 +17,21 @@ collect_diagnostics() {
 }
 trap collect_diagnostics EXIT
 
+# The emulator action executes its script as one command. Keep SDK validation
+# in this Bash process so command substitutions and conditionals cannot split.
+if [ -n "${EXPECTED_API_LEVEL:-}" ]; then
+  ACTUAL_API_LEVEL="$(adb shell getprop ro.build.version.sdk | tr -d '\r\n')"
+  printf 'Detected emulator SDK: [%s]\n' "$ACTUAL_API_LEVEL" | tee -a "$DIAG_DIR/emulator-readiness.log"
+  if [ "$ACTUAL_API_LEVEL" != "$EXPECTED_API_LEVEL" ]; then
+    echo "::error::Expected Android API $EXPECTED_API_LEVEL, detected [$ACTUAL_API_LEVEL]"
+    adb shell getprop ro.build.version.release || true
+    adb shell getprop ro.build.version.codename || true
+    adb shell getprop ro.build.version.sdk || true
+    exit 71
+  fi
+  printf 'Verified emulator runtime API level: %s\n' "$ACTUAL_API_LEVEL" | tee -a "$DIAG_DIR/emulator-readiness.log"
+fi
+
 check_service() {
   local service_result
   service_result="$(adb shell service check "$1" 2>&1)" || return 1

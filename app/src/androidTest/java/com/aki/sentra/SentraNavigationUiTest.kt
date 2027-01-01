@@ -130,7 +130,7 @@ class SentraNavigationUiTest {
         compose.onNodeWithText("IROKA Intelligence").assertExists()
 
         compose.onNodeWithTag("sentra-profile").performClick()
-        compose.onAllNodesWithText("Modules").onLast().assertExists()
+        compose.onAllNodesWithText("Modules").get(1).assertExists()
     }
 
     @Test
@@ -141,7 +141,7 @@ class SentraNavigationUiTest {
         compose.onNodeWithText("LOCKED · NOT IMPLEMENTED").assertIsDisplayed()
         compose.onNodeWithText("No sensitive vault records are created, imported, retained or stored by this build.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("sentra-profile").performClick()
-        compose.onAllNodesWithText("Modules").onLast().performClick()
+        compose.onAllNodesWithText("Modules").get(1).performClick()
         compose.onNodeWithText("IROKA Intelligence").performClick()
         compose.onNodeWithText("OFFLINE · NOT CONNECTED").assertIsDisplayed()
         compose.onNodeWithText("No remote endpoint, external AI provider execution or cloud inference is configured.").assertIsDisplayed()
