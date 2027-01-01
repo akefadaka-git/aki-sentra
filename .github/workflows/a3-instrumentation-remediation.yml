@@ -154,7 +154,7 @@ jobs:
           ADB="$ANDROID_HOME/platform-tools/adb"
           EMULATOR="$ANDROID_HOME/emulator/emulator"
           "$ADB" start-server
-          "$EMULATOR" -avd sentra-api37 -port 5554 -no-window -gpu swiftshader_indirect -no-snapshot -wipe-data -no-audio -no-boot-anim -camera-back none -cores 2 -memory 4096 > app/build/diagnostics/api37-emulator-startup.log 2>&1 &
+          "$EMULATOR" -avd sentra-api37 -port 5554 -no-window -gpu angle_indirect -no-snapshot -wipe-data -no-audio -no-boot-anim -camera-back none -cores 2 -memory 4096 > app/build/diagnostics/api37-emulator-startup.log 2>&1 &
           EMULATOR_PID=$!
           cleanup() {
             "$ADB" devices -l > app/build/diagnostics/api37-emulator-devices.txt 2>&1 || true
@@ -178,6 +178,14 @@ jobs:
             sleep 5
           done
           test "$ready" -eq 1
+          # sys.boot_completed can remain set while framework services are restarting.
+          # Require package and activity services to remain healthy for 60 seconds.
+          for health_attempt in $(seq 1 12); do
+            "$ADB" -s emulator-5554 shell cmd package list packages >/dev/null
+            "$ADB" -s emulator-5554 shell cmd activity get-config >/dev/null
+            sleep 5
+          done
+          echo "API 37 framework services remained healthy for 60 seconds." | tee -a app/build/diagnostics/api37-emulator-readiness.log
           "$ADB" -s emulator-5554 shell settings put global window_animation_scale 0
           "$ADB" -s emulator-5554 shell settings put global transition_animation_scale 0
           "$ADB" -s emulator-5554 shell settings put global animator_duration_scale 0
