@@ -385,11 +385,11 @@ jobs:
           LICENSE_STATUS=${PIPESTATUS[1]}
           set -o pipefail
           test "$LICENSE_STATUS" -eq 0
-          "$SDKMANAGER" --install "platform-tools" "emulator" "build-tools;37.0.0" "platforms;android-37.1" "system-images;android-37.0;google_apis;x86_64"
+          "$SDKMANAGER" --install "platform-tools" "emulator" "build-tools;37.0.0" "platforms;android-37.1" "system-images;android-37.0;default;x86_64"
           test -x "${ANDROID_HOME}/platform-tools/adb"
           test -d "${ANDROID_HOME}/platforms/android-37.1"
           test -d "${ANDROID_HOME}/build-tools/37.0.0"
-          test -d "${ANDROID_HOME}/system-images/android-37.0/google_apis/x86_64"
+          test -d "${ANDROID_HOME}/system-images/android-37.0/default/x86_64"
 
       - name: Run Android 17 instrumentation suite
         id: api37_instrumentation
@@ -406,13 +406,13 @@ jobs:
           test -x "$AVDMANAGER"
           test -d "${ANDROID_HOME}/platforms/android-37.1"
           test -d "${ANDROID_HOME}/build-tools/37.0.0"
-          test -d "${ANDROID_HOME}/system-images/android-37.0/google_apis/x86_64"
+          test -d "${ANDROID_HOME}/system-images/android-37.0/default/x86_64"
 
           # The emulator-runner action requests platforms;android-37 internally.
           # That package is unavailable: keep compile SDK 37.1 and launch the
-          # installed Android 37.0 Google APIs system image directly.
+          # installed Android 37.0 AOSP default system image directly.
           printf 'no\\n' | "$AVDMANAGER" create avd --force --name sentra-api37 \
-            --package "system-images;android-37.0;google_apis;x86_64" --device pixel_2
+            --package "system-images;android-37.0;default;x86_64" --device pixel_2
 
           # The default AVD userdata image is too small for both the debug APK
           # and instrumentation APK on API 37. Size userdata before first boot.
@@ -428,6 +428,8 @@ jobs:
               "disk.dataPartition.size": "8192M",
               "disk.cachePartition": "yes",
               "disk.cachePartition.size": "512M",
+              "hw.cpu.ncore": "4",
+              "hw.ramSize": "6144",
           }
           lines = [line for line in lines if line.split("=", 1)[0] not in keys]
           lines.extend(f"{key}={value}" for key, value in keys.items())
@@ -437,7 +439,7 @@ jobs:
           "$ADB" start-server
           "$EMULATOR" -avd sentra-api37 -port 5554 -no-window -wipe-data \
             -partition-size 8192 -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim \
-            -camera-back none -cores 2 -memory 4096 \
+            -camera-back none -cores 4 -memory 6144 \
             > "$DIAG_DIR/emulator-startup.log" 2>&1 &
           EMULATOR_PID=$!
 
