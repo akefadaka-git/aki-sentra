@@ -385,27 +385,78 @@ jobs:
           LICENSE_STATUS=${PIPESTATUS[1]}
           set -o pipefail
           test "$LICENSE_STATUS" -eq 0
-          "$SDKMANAGER" --install "platform-tools" "emulator" "platforms;android-37.1" "system-images;android-37.0;google_apis;x86_64"
+          "$SDKMANAGER" --install "platform-tools" "emulator" "build-tools;37.0.0" "platforms;android-37.1" "system-images;android-37.0;google_apis;x86_64"
           test -x "${ANDROID_HOME}/platform-tools/adb"
           test -d "${ANDROID_HOME}/platforms/android-37.1"
+          test -d "${ANDROID_HOME}/build-tools/37.0.0"
           test -d "${ANDROID_HOME}/system-images/android-37.0/google_apis/x86_64"
 
       - name: Run Android 17 instrumentation suite
         id: api37_instrumentation
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 37.0
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          cores: 2
-          ram-size: 4096M
-          emulator-boot-timeout: 1200
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          pre-emulator-launch-script: adb kill-server || true; adb start-server; adb devices -l
-          script: bash .github/scripts/run-a3-instrumentation.sh
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIAG_DIR="app/build/diagnostics"
+          mkdir -p "$DIAG_DIR"
+          ADB="${ANDROID_HOME}/platform-tools/adb"
+          EMULATOR="${ANDROID_HOME}/emulator/emulator"
+          AVDMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/avdmanager' -type f | sort -V | tail -n1)"
+          test -x "$ADB"
+          test -x "$EMULATOR"
+          test -x "$AVDMANAGER"
+          test -d "${ANDROID_HOME}/platforms/android-37.1"
+          test -d "${ANDROID_HOME}/build-tools/37.0.0"
+          test -d "${ANDROID_HOME}/system-images/android-37.0/google_apis/x86_64"
 
+          # The emulator-runner action requests platforms;android-37 internally.
+          # That package is unavailable: keep compile SDK 37.1 and launch the
+          # installed Android 37.0 Google APIs system image directly.
+          printf 'no\n' | "$AVDMANAGER" create avd --force --name sentra-api37 \
+            --package "system-images;android-37.0;google_apis;x86_64" --device pixel_2
+          "$ADB" start-server
+          "$EMULATOR" -avd sentra-api37 -port 5554 -no-window \
+            -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim \
+            -camera-back none -cores 2 -memory 4096 \
+            > "$DIAG_DIR/emulator-startup.log" 2>&1 &
+          EMULATOR_PID=$!
+
+          cleanup_emulator() {
+            "$ADB" devices -l > "$DIAG_DIR/emulator-devices.txt" 2>&1 || true
+            "$ADB" logcat -d -v threadtime > "$DIAG_DIR/emulator-logcat.txt" 2>&1 || true
+            "$ADB" shell dumpsys activity activities > "$DIAG_DIR/emulator-activities.txt" 2>&1 || true
+            "$ADB" shell dumpsys package com.aki.sentra > "$DIAG_DIR/emulator-package.txt" 2>&1 || true
+            "$ADB" -s emulator-5554 emu kill >/dev/null 2>&1 || true
+            kill "$EMULATOR_PID" >/dev/null 2>&1 || true
+          }
+          trap cleanup_emulator EXIT
+
+          READY=0
+          for attempt in $(seq 1 240); do
+            DEVICE_STATE="$("$ADB" -s emulator-5554 get-state 2>/dev/null || true)"
+            BOOT_COMPLETE="$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if [ "$DEVICE_STATE" = "device" ] && [ "$BOOT_COMPLETE" = "1" ]; then
+              if "$ADB" -s emulator-5554 shell cmd package list packages >/dev/null 2>&1 && \
+                 "$ADB" -s emulator-5554 shell dumpsys activity activities >/dev/null 2>&1; then
+                READY=1
+                printf 'Android 17 emulator ready after %s checks.\n' "$attempt" | tee "$DIAG_DIR/emulator-readiness.log"
+                break
+              fi
+            fi
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "Android 17 emulator process exited before boot completed." | tee "$DIAG_DIR/emulator-readiness.log"
+              exit 71
+            fi
+            sleep 5
+          done
+          if [ "$READY" -ne 1 ]; then
+            echo "Android 17 emulator did not become ready within 20 minutes." | tee "$DIAG_DIR/emulator-readiness.log"
+            exit 72
+          fi
+
+          "$ADB" -s emulator-5554 shell settings put global window_animation_scale 0
+          "$ADB" -s emulator-5554 shell settings put global transition_animation_scale 0
+          "$ADB" -s emulator-5554 shell settings put global animator_duration_scale 0
+          bash .github/scripts/run-a3-instrumentation.sh
       - name: Verify Android 17 instrumentation JUnit evidence
         if: always()
         shell: bash
