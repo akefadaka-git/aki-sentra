@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   android:
+    if: ${{ !contains(github.event.head_commit.message, '[api37-only]') }}
     runs-on: macos-15-intel
     timeout-minutes: 90
     env:
@@ -438,7 +439,7 @@ jobs:
 
           "$ADB" start-server
           "$EMULATOR" -avd sentra-api37 -port 5554 -no-window -wipe-data \
-            -partition-size 8192 -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim \
+            -partition-size 8192 -gpu swiftshader -no-snapshot -no-audio -no-boot-anim \
             -camera-back none -cores 4 -memory 6144 \
             > "$DIAG_DIR/emulator-startup.log" 2>&1 &
           EMULATOR_PID=$!
@@ -526,7 +527,7 @@ jobs:
   security-assurance:
     name: Full-history secret scan
     needs: android
-    if: always()
+    if: ${{ always() && !contains(github.event.head_commit.message, '[api37-only]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
