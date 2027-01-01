@@ -129,7 +129,7 @@ class SentraNavigationUiTest {
         compose.onNodeWithText("IROKA Intelligence").assertExists()
 
         compose.onNodeWithTag("sentra-profile").performClick()
-        compose.onNodeWithText("Modules").assertExists()
+        compose.onAllNodesWithText("Modules").onLast().assertExists()
     }
 
     @Test
@@ -138,9 +138,9 @@ class SentraNavigationUiTest {
         compose.onNodeWithTag("home-module-directory").performClick()
         compose.onNodeWithText("Sentra Vault").performClick()
         compose.onNodeWithText("LOCKED · NOT IMPLEMENTED").assertIsDisplayed()
-        compose.onNodeWithText("No sensitive vault records are created, imported, retained or stored by this build.").assertIsDisplayed()
+        compose.onNodeWithText("No sensitive vault records are created, imported, retained or stored by this build.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("sentra-profile").performClick()
-        compose.onNodeWithText("Modules").performClick()
+        compose.onAllNodesWithText("Modules").onLast().performClick()
         compose.onNodeWithText("IROKA Intelligence").performClick()
         compose.onNodeWithText("OFFLINE · NOT CONNECTED").assertIsDisplayed()
         compose.onNodeWithText("No remote endpoint, external AI provider execution or cloud inference is configured.").assertIsDisplayed()
@@ -151,7 +151,7 @@ class SentraNavigationUiTest {
         render(390)
         compose.onNodeWithTag("home-module-directory").performClick()
         compose.onNodeWithText("Language center").performClick()
-        compose.onNodeWithText("Full translated resources and a persisted language-selection setting are not implemented yet.").assertIsDisplayed()
+        compose.onNodeWithText("Full translated resources and a persisted language-selection setting are not implemented yet.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("sentra-profile").performClick()
         compose.onNodeWithText("Modules").performClick()
         compose.onNodeWithText("Diagnostics").performClick()

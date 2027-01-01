@@ -178,7 +178,7 @@ jobs:
       - name: Run Android 17 instrumentation and assert API 37 runtime
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 37
+          api-level: 37.1
           system-image-api-level: 37.0
           target: google_apis
           arch: x86_64
