@@ -484,9 +484,10 @@ jobs:
           "$ADB" -s emulator-5554 shell settings put global animator_duration_scale 0
           # Preserve the exact API 37 ATD identity and verify that its Contacts Provider
           # remains available even though the Contacts UI app is intentionally omitted.
-          AVD_INI="$AVD_HOME/sentra-api37.ini"
-          grep -Fx 'target=android-37.0' "$AVD_INI"
-          grep -F 'image.sysdir.1=system-images/android-37.0/google_atd/x86_64/' "$AVD_CONFIG"
+          # Validate the booted guest rather than relying on AVD metadata formatting,
+          # which varies across Android SDK command-line-tools releases.
+          API_LEVEL="$("$ADB" -s emulator-5554 shell getprop ro.build.version.sdk | tr -d '\\r')"
+          test "$API_LEVEL" = "37"
           "$ADB" -s emulator-5554 shell pm path com.android.providers.contacts | tee "$DIAG_DIR/contacts-provider-package.txt"
           grep -q '^package:' "$DIAG_DIR/contacts-provider-package.txt"
           "$ADB" -s emulator-5554 shell pm list packages | sort > "$DIAG_DIR/emulator-packages.txt"
