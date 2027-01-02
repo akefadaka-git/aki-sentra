@@ -386,11 +386,11 @@ jobs:
           LICENSE_STATUS=${PIPESTATUS[1]}
           set -o pipefail
           test "$LICENSE_STATUS" -eq 0
-          "$SDKMANAGER" --install "platform-tools" "emulator" "build-tools;37.0.0" "platforms;android-37.1" "system-images;android-37.0;default;x86_64"
+          "$SDKMANAGER" --install "platform-tools" "emulator" "build-tools;37.0.0" "platforms;android-37.1" "system-images;android-37.0;google_atd;x86_64"
           test -x "${ANDROID_HOME}/platform-tools/adb"
           test -d "${ANDROID_HOME}/platforms/android-37.1"
           test -d "${ANDROID_HOME}/build-tools/37.0.0"
-          test -d "${ANDROID_HOME}/system-images/android-37.0/default/x86_64"
+          test -d "${ANDROID_HOME}/system-images/android-37.0/google_atd/x86_64"
 
       - name: Run Android 17 instrumentation suite
         id: api37_instrumentation
@@ -409,11 +409,11 @@ jobs:
           test -d "${ANDROID_HOME}/build-tools/37.0.0"
           test -d "${ANDROID_HOME}/system-images/android-37.0/default/x86_64"
 
-          # The emulator-runner action requests platforms;android-37 internally.
-          # That package is unavailable: keep compile SDK 37.1 and launch the
-          # installed Android 37.0 AOSP default system image directly.
+          # Use the Android 17 Google APIs ATD image for this instrumentation-only lane.
+          # ATD removes Launcher3 and SystemUI, avoiding unrelated home-task UI
+          # transitions that exercise the API 37 emulator task-snapshot readback bug.
           printf 'no\\n' | "$AVDMANAGER" create avd --force --name sentra-api37 \
-            --package "system-images;android-37.0;default;x86_64" --device pixel_2
+            --package "system-images;android-37.0;google_atd;x86_64" --device pixel_2
 
           # Keep guest memory within the macOS Intel runner budget; the prior
           # 6 GiB / 4-core guest lost Android system services during test execution.
@@ -482,6 +482,17 @@ jobs:
           "$ADB" -s emulator-5554 shell settings put global window_animation_scale 0
           "$ADB" -s emulator-5554 shell settings put global transition_animation_scale 0
           "$ADB" -s emulator-5554 shell settings put global animator_duration_scale 0
+          # Preserve the exact API 37 ATD identity and verify that its Contacts Provider
+          # remains available even though the Contacts UI app is intentionally omitted.
+          AVD_INI="$AVD_HOME/sentra-api37.ini"
+          grep -Fx 'target=android-37.0' "$AVD_INI"
+          grep -F 'image.sysdir.1=system-images/android-37.0/google_atd/x86_64/' "$AVD_CONFIG"
+          "$ADB" -s emulator-5554 shell pm path com.android.providers.contacts | tee "$DIAG_DIR/contacts-provider-package.txt"
+          grep -q '^package:' "$DIAG_DIR/contacts-provider-package.txt"
+          "$ADB" -s emulator-5554 shell pm list packages | sort > "$DIAG_DIR/emulator-packages.txt"
+          "$ADB" -s emulator-5554 shell dumpsys window > "$DIAG_DIR/emulator-window.txt"
+          "$ADB" -s emulator-5554 shell dumpsys window | grep -i 'mSnapshotEnabled' > "$DIAG_DIR/task-snapshot-state.txt" || true
+
           DATA_FREE_KB="$("$ADB" -s emulator-5554 shell df -k /data | awk 'NR==2 {print $4}' | tr -d '\r')"
           if ! [[ "$DATA_FREE_KB" =~ ^[0-9]+$ ]] || [ "$DATA_FREE_KB" -lt 2500000 ]; then
             echo "API 37 emulator has insufficient /data space: ${DATA_FREE_KB:-unknown} KB free." | tee "$DIAG_DIR/emulator-storage-check.log"
