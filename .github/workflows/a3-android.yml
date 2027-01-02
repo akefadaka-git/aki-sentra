@@ -407,7 +407,7 @@ jobs:
           test -x "$AVDMANAGER"
           test -d "${ANDROID_HOME}/platforms/android-37.1"
           test -d "${ANDROID_HOME}/build-tools/37.0.0"
-          test -d "${ANDROID_HOME}/system-images/android-37.0/default/x86_64"
+          test -d "${ANDROID_HOME}/system-images/android-37.0/google_atd/x86_64"
 
           # Use the Android 17 Google APIs ATD image for this instrumentation-only lane.
           # ATD removes Launcher3 and SystemUI, avoiding unrelated home-task UI
