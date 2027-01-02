@@ -19,7 +19,11 @@ class AndroidRoleAdapter(private val context: Context) {
         if (manager.isRoleHeld(roleName)) {
             return RoleAccess(role, RoleState.HELD, requestSupported = false)
         }
-        return RoleAccess(role, RoleState.UNSUPPORTED, requestSupported = false)
+        return if (role == AndroidRole.CALL_SCREENING) {
+            RoleAccess(role, RoleState.AVAILABLE_NOT_HELD, requestSupported = true)
+        } else {
+            RoleAccess(role, RoleState.UNSUPPORTED, requestSupported = false)
+        }
     }
 
     fun mayUseRole(role: AndroidRole): Boolean = readState(role).state == RoleState.HELD
