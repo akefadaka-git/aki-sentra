@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -41,9 +43,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aki.sentra.permissions.OwnerControlsScreen
+import com.aki.sentra.permissions.AndroidRole
+import com.aki.sentra.permissions.AndroidRoleAdapter
+import com.aki.sentra.permissions.RoleState
+import com.aki.sentra.callers.CallerAction
+import com.aki.sentra.callers.CallerOccasion
+import com.aki.sentra.callers.CallerRulesRepository
+import com.aki.sentra.callers.CallerScreeningPolicy
 import com.aki.sentra.ui.SentraAvatar
 import com.aki.sentra.ui.SentraIcon
 import com.aki.sentra.ui.theme.SentraTheme
+import kotlinx.coroutines.launch
 
 private enum class SentraDestination(val label: String, val icon: String) {
     HOME("Home", "home"), PHONE("Phone", "phone"), FAMILY("Family", "family"), ACTIVITY("Activity", "activity")
@@ -425,6 +435,27 @@ private fun PhoneHub(context: Context, section: PhoneSection, onSection: (PhoneS
 
 @Composable
 private fun CallsKeypad(context: Context) {
+    var showTrueCallers by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(selected = !showTrueCallers, onClick = { showTrueCallers = false }, label = { Text("Keypad") }, leadingIcon = { SentraIcon("phone") })
+            FilterChip(
+                selected = showTrueCallers,
+                onClick = { showTrueCallers = true },
+                label = { Text("True Callers") },
+                leadingIcon = { SentraIcon("shield") },
+                modifier = Modifier.testTag("true-callers-entry")
+            )
+        }
+        if (showTrueCallers) CallerIntelligenceScreen(context) else DialPad(context)
+    }
+}
+
+@Composable
+private fun DialPad(context: Context) {
     var number by rememberSaveable { mutableStateOf("") }
     val keys = listOf("1" to "", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "*" to "", "0" to "+", "#" to "")
     Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -459,6 +490,153 @@ private fun CallsKeypad(context: Context) {
             ) { SentraIcon("phone", tint = Color.White); Spacer(Modifier.width(8.dp)); Text("Open dialer") }
         }
         Text("SENTRA opens Android's dialer. It does not place calls, read call history or request the default-dialer role.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun CallerIntelligenceScreen(context: Context) {
+    val repository = remember(context) { CallerRulesRepository(context) }
+    val profiles by repository.profiles.collectAsState(initial = emptyList())
+    val activeOccasion by repository.activeOccasion.collectAsState(initial = CallerOccasion.NONE)
+    val scope = rememberCoroutineScope()
+    val roleAdapter = remember(context) { AndroidRoleAdapter(context) }
+    var roleAccess by remember { mutableStateOf(roleAdapter.readState(AndroidRole.CALL_SCREENING)) }
+    val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        roleAccess = roleAdapter.readState(AndroidRole.CALL_SCREENING)
+    }
+    var phoneNumber by rememberSaveable { mutableStateOf("") }
+    var displayName by rememberSaveable { mutableStateOf("") }
+    var selectedAction by rememberSaveable { mutableStateOf(CallerAction.SCREEN.name) }
+
+    LaunchedEffect(Unit) {
+        repository.purgeExpiredHistory()
+        roleAccess = roleAdapter.readState(AndroidRole.CALL_SCREENING)
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("TRUE CALLERS", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp)
+            Text("Know who can reach you.", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Local caller identity, your rules, and incoming-call screening. No remote number lookup.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Android call screening", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                when (roleAccess.state) {
+                    RoleState.HELD -> Text("Screening is enabled. SENTRA applies only the caller rules you configure.")
+                    RoleState.AVAILABLE_NOT_HELD -> {
+                        Text("Android supports call screening on this device. Enable it only if you want SENTRA to apply your rules.")
+                        Button(
+                            onClick = { roleAdapter.requestIntent(AndroidRole.CALL_SCREENING)?.let { intent -> roleLauncher.launch(intent) } },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Enable call screening") }
+                    }
+                    RoleState.UNAVAILABLE, RoleState.UNSUPPORTED -> Text("Android call-screening role is not available here. Caller profiles remain available, but incoming calls will not be screened.")
+                }
+                Text("SENTRA does not replace your dialer or read call history. Screening works only while the Android role is granted.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Occasion-aware screening", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Choose the occasion you are in. Unknown numbers are screened while an occasion is active; explicitly allowed callers remain allowed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CallerOccasion.entries.chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            row.forEach { occasion ->
+                                FilterChip(
+                                    selected = activeOccasion == occasion,
+                                    onClick = { scope.launch { repository.setActiveOccasion(occasion) } },
+                                    label = { Text(occasion.label) }
+                                )
+                            }
+                        }
+                    }
+                }
+                Text("Add caller rule", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = phoneNumber, onValueChange = { phoneNumber = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Phone number") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                )
+                OutlinedTextField(
+                    value = displayName, onValueChange = { displayName = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Name (optional)") }, singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CallerAction.entries.forEach { action ->
+                        FilterChip(selected = selectedAction == action.name, onClick = { selectedAction = action.name }, label = { Text(action.label) })
+                    }
+                }
+                Button(
+                    onClick = {
+                        scope.launch {
+                            repository.setRule(phoneNumber, displayName, CallerAction.valueOf(selectedAction))
+                            phoneNumber = ""
+                            displayName = ""
+                        }
+                    },
+                    enabled = CallerScreeningPolicy.normalizeNumber(phoneNumber).length >= 3,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Save caller rule") }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Caller profiles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (profiles.isEmpty()) Text("No caller profiles yet. Add a number or enable screening to build a private on-device history.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            profiles.forEach { profile ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(profile.displayName ?: "Unknown caller", fontWeight = FontWeight.SemiBold)
+                                Text(profile.phoneNumber, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(
+                                profile.action.name,
+                                color = if (profile.action == CallerAction.BLOCK) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            buildString {
+                                append("Calls observed: ")
+                                append(profile.callCount)
+                                if (CallerScreeningPolicy.isRecentlyRepeated(profile, System.currentTimeMillis())) {
+                                    append(" · Repeat caller")
+                                    if (CallerScreeningPolicy.mayEscalateRepeat(profile, true, activeOccasion)) append(" · Occasion escalation eligible")
+                                }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                            CallerAction.entries.forEach { action ->
+                                TextButton(onClick = { scope.launch { repository.setRule(profile.phoneNumber, profile.displayName.orEmpty(), action) } }) {
+                                    Text(action.label)
+                                }
+                            }
+                            TextButton(onClick = { scope.launch { repository.removeRule(profile.phoneNumber) } }) { Text("Remove") }
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            "Unknown numbers are allowed when Occasion is Off; during an active occasion they are screened unless you explicitly allow them. A local contact match or caller ID is not proof of identity; numbers can be spoofed. Blocked callers are never allowed through just because they call again.",
+            modifier = Modifier.testTag("true-callers-default-policy"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            "Repeat-call escalation is eligible only for an explicitly allowed or locally matched contact during an active occasion. Iroka AI answering is not active in this build. Only minimal caller number and count metadata is kept on this device; observed-call history expires after 30 days. No call audio, transcripts, SMS, or cloud reputation service is accessed.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

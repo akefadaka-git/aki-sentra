@@ -121,6 +121,17 @@ class SentraNavigationUiTest {
     }
 
     @Test
+    fun trueCallersOpensLocalCallerRulesAndExplainsUnknownCallerDefault() {
+        render(390)
+        compose.onNodeWithTag("nav-phone").performClick()
+        compose.onNodeWithTag("true-callers-entry").performClick()
+        compose.onNodeWithTag("true-callers-default-policy").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("TRUE CALLERS").assertIsDisplayed()
+        compose.onNodeWithText("Add caller rule").assertExists()
+        compose.onNodeWithText("Unknown numbers are allowed when Occasion is Off", substring = true).assertExists()
+    }
+
+    @Test
     fun helpAndPrivacyControlsAreReachableFromTheShell() {
         render(390)
         compose.onNodeWithTag("sentra-help").assertHasClickAction().performClick()
