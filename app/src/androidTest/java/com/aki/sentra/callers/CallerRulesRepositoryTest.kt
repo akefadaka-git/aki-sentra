@@ -36,7 +36,8 @@ class CallerRulesRepositoryTest {
     }
 
     @Test fun repeatedCallNeverOverridesExplicitBlockRule() = runBlocking {
-        repository.setRule(number, "Owner-blocked number", CallerAction.BLOCK, now = 1_000L)
+        repository.recordIncomingCall(number, null, now = 1_000L)
+        repository.setRule(number, "Owner-blocked number", CallerAction.BLOCK, now = 1_500L)
         val result = repository.recordIncomingCall(number, null, now = 2_000L)
         assertTrue(result.repeatWithinWindow)
         assertFalse(result.repeatEscalationEligible)
